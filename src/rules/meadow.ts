@@ -1,0 +1,140 @@
+import { tuning } from '../settings/tuning';
+import { distance, noise, randomFrom, smoothstep, type Point } from './maths';
+
+export type Need = 'food' | 'water' | 'bed';
+
+/** Somewhere the deer goes. Each need has a first choice and a backup. */
+export interface Spot extends Point { need: Need; name: string; backup: boolean }
+
+/** Something solid enough to hide behind. */
+export interface Blocker extends Point { radius: number; height: number; kind: 'rock' | 'tree' }
+
+const half = tuning.meadow.size / 2;
+
+/** The creek wanders from west to east. This is its middle at a given x. */
+export const creekAt = (x: number): number => 20 * Math.sin(x / 60) - 10;
+
+const spot = (need: Need, name: string, backup: boolean, x: number, z = creekAt(x)): Spot =>
+  ({ need, name, backup, x, z });
+
+export const spots: readonly Spot[] = [
+  spot('water', 'West crossing', false, -40),
+  spot('water', 'East crossing', true, 46),
+  spot('food', 'West clearing', false, -50, 45),
+  spot('food', 'East clearing', true, 46, 62),
+  spot('bed', 'West bed', false, -90, 4),
+  spot('bed', 'East bed', true, 96, 24),
+];
+
+/** Clumps of trees near the edge, where a frightened deer hides. */
+export const thickets: readonly Point[] = [
+  { x: -165, z: 70 }, { x: -170, z: -60 }, { x: -95, z: 160 }, { x: -80, z: -165 },
+  { x: 60, z: 170 }, { x: 80, z: -160 }, { x: 170, z: 85 }, { x: 172, z: -55 },
+];
+
+const toCreek = (x: number, z: number): number => Math.abs(z - creekAt(x)) / Math.hypot(1, Math.cos(x / 60) / 3);
+
+/** The ground before the creek cuts into it. */
+const rolling = (x: number, z: number): number => {
+  const out = Math.hypot(x, z);
+  return 5 * noise(x / 85 + 7, z / 85 + 3) + 1.6 * noise(x / 32, z / 32 + 9)
+    + 26 * smoothstep(half - 5, half + 150, out) * (0.6 + 0.8 * noise(x / 70, z / 70));
+};
+
+export const groundAt = (x: number, z: number): number =>
+  rolling(x, z) - 1.15 * Math.exp(-((toCreek(x, z) / 3.2) ** 2));
+
+export const waterAt = (x: number): number => rolling(x, creekAt(x)) - 0.75;
+
+/** How tall the grass is, from 0 in the creek to about 1.2. */
+export function grassAt(x: number, z: number): number {
+  const patches = noise(x / 26 + 40, z / 26 + 11) * 0.7 + noise(x / 9 + 4, z / 9 + 80) * 0.3;
+  let tall = smoothstep(0.4, 0.52, patches);
+  for (const s of spots) {
+    const d = distance({ x, z }, s);
+    // Grazed short where it feeds, and left tall where it sleeps.
+    if (s.need === 'food') tall *= smoothstep(8, 13, d);
+    if (s.need === 'bed') tall = Math.max(tall, 1 - smoothstep(9, 15, d));
+  }
+  const creek = toCreek(x, z);
+  tall *= smoothstep(4, 8, creek);
+  const height = 0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5));
+  return height * smoothstep(2.2, 3.6, creek);
+}
+
+export const isTallGrass = (x: number, z: number): boolean => grassAt(x, z) >= tuning.meadow.tallGrass;
+
+export const blockers: readonly Blocker[] = makeBlockers();
+
+function makeBlockers(): Blocker[] {
+  const random = randomFrom(1908);
+  const found: Blocker[] = [];
+  const clear = (p: Point, gap: number): boolean =>
+    toCreek(p.x, p.z) > 5 && spots.every((s) => distance(p, s) > 16)
+    && found.every((b) => distance(p, b) > b.radius + gap);
+
+  const scatter = (count: number, gap: number, make: (p: Point) => Blocker): void => {
+    let left = count;
+    while (left > 0) {
+      const p = { x: (random() - 0.5) * 340, z: (random() - 0.5) * 340 };
+      if (!clear(p, gap)) continue;
+      found.push(make(p));
+      left--;
+    }
+  };
+  scatter(22, 14, (p) => {
+    const radius = 0.9 + random() * 1.3;
+    return { ...p, radius, height: radius * (0.95 + random() * 0.35), kind: 'rock' };
+  });
+  scatter(16, 12, (p) => ({ ...p, radius: 0.35, height: 9 + random() * 5, kind: 'tree' }));
+  for (const t of thickets) {
+    for (let i = 0; i < 9; i++) {
+      // A ring with an open middle, so the deer can stand inside.
+      const a = (i / 9) * Math.PI * 2 + random() * 0.4;
+      const r = 5.5 + random() * 4;
+      found.push({ x: t.x + Math.sin(a) * r, z: t.z + Math.cos(a) * r, radius: 0.35, height: 8 + random() * 5, kind: 'tree' });
+    }
+  }
+  return found;
+}
+
+/** True when neither the ground nor anything solid is between two pairs of eyes. */
+export function canSee(a: Point, aEye: number, b: Point, bEye: number): boolean {
+  const length = distance(a, b);
+  if (length < 0.5) return true;
+  const from = groundAt(a.x, a.z) + aEye;
+  const to = groundAt(b.x, b.z) + bEye;
+  const dx = (b.x - a.x) / length;
+  const dz = (b.z - a.z) / length;
+
+  for (let d = 5; d < length - 1; d += 5) {
+    if (groundAt(a.x + dx * d, a.z + dz * d) > from + ((to - from) * d) / length) return false;
+  }
+  for (const o of blockers) {
+    const along = (o.x - a.x) * dx + (o.z - a.z) * dz;
+    if (along <= 0.3 || along >= length - 0.3) continue;
+    const aside = Math.abs((o.x - a.x) * dz - (o.z - a.z) * dx);
+    if (aside < o.radius * 0.9 && groundAt(o.x, o.z) + o.height > from + ((to - from) * along) / length) return false;
+  }
+  return true;
+}
+
+/** Moves a point out of anything solid, sliding around it rather than stopping. */
+export function keepClear(p: Point, body: number, towards: Point): void {
+  for (const o of blockers) {
+    const gap = o.radius + body;
+    const dx = p.x - o.x;
+    const dz = p.z - o.z;
+    const d = Math.hypot(dx, dz);
+    if (d >= gap) continue;
+    const nx = d > 0.001 ? dx / d : 1;
+    const nz = d > 0.001 ? dz / d : 0;
+    const side = (towards.x - p.x) * -nz + (towards.z - p.z) * nx >= 0 ? 1 : -1;
+    const slide = (gap - d) * 0.9 + 0.004;
+    p.x = o.x + nx * gap - nz * side * slide;
+    p.z = o.z + nz * gap + nx * side * slide;
+  }
+  const edge = half - 6;
+  const out = Math.hypot(p.x, p.z);
+  if (out > edge) { p.x *= edge / out; p.z *= edge / out; }
+}

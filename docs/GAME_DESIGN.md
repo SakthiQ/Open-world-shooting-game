@@ -111,7 +111,7 @@ Each individual adds its own temperament: bold, nervous, clever or aggressive. C
 
 ### What animals remember
 
-This is the rule behind “the valley remembers.” Each of the 40 individuals stores up to three places where it was scared, what scared it, and how many times. A scare means its awareness reached 85 or it was hit. A place is a 40 m circle around where it stood. A fourth place replaces the oldest.
+This is the rule behind “the valley remembers.” Each of the 40 individuals stores up to three places where it was scared, what scared it, and how many times. A scare means its awareness reached 85 or it was hit. A place is a 40 m circle around where it stood. If it was travelling, the scare counts against the place it was heading to. A fourth place replaces the oldest.
 
 | Scares at one place | What the animal does there |
 | --- | --- |
