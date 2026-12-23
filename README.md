@@ -9,8 +9,8 @@ A slow, first-person hunting game for the browser, set in a remote valley in 190
 
 | Stage | What you can play | Status |
 | --- | --- | --- |
-| 0. Setup | An empty scene, online at a link | In review |
-| 1. Stalk test | Sneaking up on one deer that remembers you | Next |
+| 0. Setup | An empty scene, online at a link | Done |
+| 1. Stalk test | Sneaking up on one deer that remembers you | Ready to play test |
 | 2. One full hunt | Tracking, bow, blood trail and pelt price | |
 | 3. Finished forest | Five animals, rifle, rain, sound and camp | |
 | 4. Living valley | Two regions of free hunting. **First public release** | |
@@ -28,6 +28,17 @@ npm run dev
 ```
 
 Then open the address it prints. `npm test` checks the rules, and `npm run build` makes the version that goes online.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D | Walk |
+| C | Crouch or stand |
+| Shift | Run |
+| Z or right mouse | Look closer |
+| Esc | Pause |
+| T | Test panel: what the deer senses and remembers. **Keep this from play testers, because it gives the secret away** |
 
 ## Where things are
 

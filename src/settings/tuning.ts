@@ -1,7 +1,80 @@
 /**
  * Every number a play test might change lives here.
- * The starting values come from docs/GAME_DESIGN.md.
+ * The starting values come from docs/GAME_DESIGN.md. Distances are metres,
+ * times are real seconds and angles are degrees, unless a name says otherwise.
  */
 export const tuning = {
-  meadow: { size: 400 },
+  meadow: {
+    size: 400,
+    /** Grass at least this tall hides a crouched hunter. */
+    tallGrass: 0.7,
+  },
+
+  clock: {
+    /** Stage 1 runs fast. The normal day is 48 minutes, or 2880 seconds. */
+    daySeconds: 480,
+    startHour: 5.5,
+    nightStarts: 20,
+    nightEnds: 5.5,
+  },
+
+  wind: { slowest: 1, fastest: 7, shiftSeconds: 70 },
+
+  hunter: {
+    crouchSpeed: 1.2,
+    walkSpeed: 1.8,
+    runSpeed: 5,
+    standingEye: 1.7,
+    crouchedEye: 0.95,
+    noise: { still: 0, crouch: 8, walk: 25, run: 80 },
+  },
+
+  senses: {
+    fadePerSecond: 2,
+    sight: {
+      /** Awareness gained per second, by how close the hunter is. */
+      bands: [
+        { within: 40, gain: 15 },
+        { within: 100, gain: 8 },
+        { within: 250, gain: 5 },
+      ],
+      blindAngle: 60,
+      crouched: 0.5,
+      creepingInTallGrass: 0.25,
+      nightDistance: 0.5,
+    },
+    hearing: { gain: 20 },
+    smell: {
+      perBreath: 60,
+      breathSeconds: 4,
+      coneAngle: 45,
+      reach: 40,
+      reachPerWind: 12,
+      fartherHalf: 0.5,
+      /** Below this wind speed, scent hangs in a circle instead of a cone. */
+      calmWind: 0.3,
+    },
+  },
+
+  deer: {
+    walkSpeed: 1.3,
+    grazeSpeed: 0.5,
+    fleeSpeed: 14,
+    curiousAt: 30,
+    alarmedAt: 60,
+    fleeAt: 85,
+    /** How long it stays hidden after fleeing, in game hours. */
+    hideHours: 2.5,
+    afterHiding: 40,
+    /** How it checks a place that scared it: how far out it stops, and for how long. */
+    checkDistance: 42,
+    checkSeconds: 9,
+  },
+
+  memory: {
+    places: 3,
+    placeRadius: 40,
+    mostScares: 3,
+    quietDaysToForget: 3,
+  },
 } as const;

@@ -1,0 +1,117 @@
+import { clamp, directionTo, distance, turn } from '../rules/maths';
+import type { World } from '../rules/world';
+
+/** Simple made-up sounds: wind, your footsteps, and the deer's warnings. No sound files yet. */
+export class Sound {
+  private context: AudioContext | undefined;
+  private master!: GainNode;
+  private hiss!: AudioBuffer;
+  private wind!: { gain: GainNode; tone: BiquadFilterNode };
+  private walked = 0;
+  private nextBird = 3;
+  private muted = false;
+
+  /** Browsers only allow sound after a click, so this runs when play starts. */
+  start(): void {
+    if (this.context) { void this.context.resume(); return; }
+    const context = new AudioContext();
+    this.context = context;
+    this.master = context.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.8;
+    this.master.connect(context.destination);
+
+    this.hiss = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
+    const data = this.hiss.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    const source = context.createBufferSource();
+    source.buffer = this.hiss;
+    source.loop = true;
+    const tone = context.createBiquadFilter();
+    tone.type = 'bandpass';
+    tone.Q.value = 0.6;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(tone).connect(gain).connect(this.master);
+    source.start();
+    this.wind = { gain, tone };
+  }
+
+  pause(): void { void this.context?.suspend(); }
+
+  mute(on: boolean): void {
+    this.muted = on;
+    if (this.context) this.master.gain.setTargetAtTime(on ? 0 : 0.8, this.context.currentTime, 0.05);
+  }
+
+  update(seconds: number, world: World, yaw: number): void {
+    if (!this.context || this.context.state !== 'running') return;
+    const { hunter, deer, wind, clock } = world;
+    const now = this.context.currentTime;
+    this.wind.gain.gain.setTargetAtTime(0.015 + wind.speed * 0.011, now, 0.6);
+    this.wind.tone.frequency.setTargetAtTime(260 + wind.speed * 70, now, 0.6);
+
+    this.walked += hunter.speed * seconds;
+    if (this.walked > (hunter.running ? 1.5 : hunter.crouched ? 0.6 : 0.8)) {
+      this.walked = 0;
+      const loud = hunter.running ? 0.3 : hunter.crouched ? 0.045 : 0.13;
+      this.burst(loud, 420, 0.09);
+      if (hunter.inTallGrass) this.burst(loud * 0.6, 3200, 0.16);
+    }
+
+    const away = distance(hunter, deer);
+    const facing = yaw + Math.PI;
+    const side = Math.sin(turn(directionTo(hunter, deer), facing));
+    const near = clamp(1 - away / 170, 0, 1) ** 1.6;
+    for (const s of deer.sounds) {
+      if (near <= 0) continue;
+      if (s === 'snort') { this.burst(near * 0.6, 900, 0.32, side); this.burst(near * 0.35, 2100, 0.2, side); }
+      else this.burst(near * 0.55, 110, 0.12, side);
+    }
+
+    this.nextBird -= seconds;
+    if (this.nextBird <= 0) {
+      this.nextBird = 2 + Math.random() * 7;
+      // Birds go quiet at night, and while the deer is running.
+      if (!clock.isNight && deer.mood !== 'fleeing') this.bird();
+    }
+  }
+
+  private burst(loud: number, tone: number, length: number, side = 0): void {
+    const c = this.context!;
+    const source = c.createBufferSource();
+    source.buffer = this.hiss;
+    const filter = c.createBiquadFilter();
+    filter.type = tone < 200 ? 'lowpass' : 'bandpass';
+    filter.frequency.value = tone * (0.9 + Math.random() * 0.2);
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0, c.currentTime);
+    gain.gain.linearRampToValueAtTime(loud, c.currentTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + length);
+    const pan = c.createStereoPanner();
+    pan.pan.value = clamp(side, -0.9, 0.9);
+    source.connect(filter).connect(gain).connect(pan).connect(this.master);
+    source.start(c.currentTime, Math.random() * 2, length + 0.05);
+  }
+
+  private bird(): void {
+    const c = this.context!;
+    const high = 2300 + Math.random() * 1900;
+    const pan = c.createStereoPanner();
+    pan.pan.value = Math.random() * 1.6 - 0.8;
+    pan.connect(this.master);
+    for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) {
+      const at = c.currentTime + i * 0.13;
+      const voice = c.createOscillator();
+      voice.frequency.setValueAtTime(high, at);
+      voice.frequency.exponentialRampToValueAtTime(high * (i % 2 ? 0.8 : 1.22), at + 0.08);
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.018 + Math.random() * 0.015, at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
+      voice.connect(gain).connect(pan);
+      voice.start(at);
+      voice.stop(at + 0.12);
+    }
+  }
+}

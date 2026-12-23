@@ -3,13 +3,71 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#1d211a" />
+    <meta name="theme-color" content="#1c2119" />
+    <meta name="description" content="A slow, first-person hunting game set in 1908. Stage 1: get close to a deer that notices everything." />
     <title>Wilderness Trail</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c2119'/%3E%3Cg fill='%23e3a84f'%3E%3Cpath d='M14.6 5C10.4 8.5 9 15 11 26c3-1.5 4.3-4 4.3-8.5C15.3 13 15.2 9 14.6 5Z'/%3E%3Cpath d='M17.4 5C21.6 8.5 23 15 21 26c-3-1.5-4.3-4-4.3-8.5C16.7 13 16.8 9 17.4 5Z'/%3E%3C/g%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
-    <canvas id="view" aria-label="Game view"></canvas>
-    <p id="fps" class="fps" aria-hidden="true"></p>
+    <canvas id="view" aria-label="The meadow, seen through your eyes"></canvas>
+
+    <div id="hud" class="hud" hidden>
+      <div class="hud-time">
+        <p id="time" class="time"></p>
+        <p id="closest" class="quiet"></p>
+      </div>
+      <p id="fps" class="hud-rate"></p>
+      <p id="range" class="hud-range" hidden></p>
+      <p id="toast" class="hud-toast" role="status"></p>
+      <p id="hint" class="hud-hint" hidden></p>
+      <div id="wind" class="hud-wind">
+        <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
+          <circle cx="24" cy="24" r="22" class="wind-ring" />
+          <path id="arrow" class="wind-arrow" d="M24 7l7 13h-4.5v19h-5V20H17z" />
+        </svg>
+        <p><span id="windName"></span><br /><span class="quiet">Wind, from your view</span></p>
+      </div>
+      <div class="hud-body">
+        <p id="posture"></p>
+        <p id="noise" class="quiet"></p>
+      </div>
+    </div>
+
+    <dialog id="menu" class="menu" aria-labelledby="title" tabindex="-1">
+      <h1 id="title">Wilderness Trail</h1>
+      <p id="goal" class="goal"></p>
+      <p class="advice">It can see, hear and smell you. Crouch in the tall grass, move slowly, and keep the wind in your face.</p>
+
+      <p id="noKeyboard" class="notice" hidden>This stage needs a keyboard and mouse. You can look at the meadow here, but not walk in it.</p>
+
+      <button id="play" class="primary" type="button"></button>
+
+      <dl class="keys">
+        <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
+        <div><dt><kbd>C</kbd></dt><dd>Crouch or stand</dd></div>
+        <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
+        <div><dt><kbd>Z</kbd> or right mouse</dt><dd>Look closer</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+      </dl>
+
+      <fieldset class="choice">
+        <legend>Graphics</legend>
+        <div class="segments">
+          <label><input type="radio" name="quality" value="low" /><span>Low</span></label>
+          <label><input type="radio" name="quality" value="medium" /><span>Medium</span></label>
+          <label><input type="radio" name="quality" value="high" /><span>High</span></label>
+        </div>
+      </fieldset>
+      <div class="switches">
+        <label><input id="soundOn" type="checkbox" checked /> Sound</label>
+        <label><input id="arrowOn" type="checkbox" checked /> Wind arrow</label>
+      </div>
+    </dialog>
+
+    <aside id="panel" class="panel" aria-label="Test panel" hidden></aside>
+
+    <noscript>This game needs JavaScript.</noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

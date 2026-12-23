@@ -1,0 +1,119 @@
+import {
+  ACESFilmicToneMapping, Color, DirectionalLight, FogExp2, HemisphereLight,
+  PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
+} from 'three';
+import { tuning } from '../settings/tuning';
+import { qualities, type Quality } from '../settings/quality';
+import { groundAt } from '../rules/meadow';
+import type { World } from '../rules/world';
+import { Daylight } from './daylight';
+import { DeerModel } from './deerModel';
+import { Grass } from './grass';
+import { makeCreek, makeGround, makeMaps } from './ground';
+import { Markers } from './markers';
+import { Pollen } from './pollen';
+import { makeScenery } from './scenery';
+import { Sky } from './sky';
+
+export interface Gaze { yaw: number; pitch: number; closer: boolean }
+
+const wideView = 65;
+const closeView = 17;
+
+export class View {
+  readonly renderer: WebGLRenderer;
+  readonly camera = new PerspectiveCamera(wideView, 1, 0.08, 900);
+  readonly deer = new DeerModel();
+  readonly markers = new Markers();
+  readonly daylight = new Daylight();
+  private readonly scene = new Scene();
+  private readonly sky: Sky;
+  private readonly grass: Grass;
+  private readonly pollen: Pollen;
+  private readonly fill = new HemisphereLight();
+  private readonly lamp = new DirectionalLight();
+  private readonly fog = new FogExp2(0, 0.003);
+  private sharpness = 1;
+  private eye: number = tuning.hunter.standingEye;
+  private bob = 0;
+  private frame = 0;
+
+  constructor(private readonly canvas: HTMLCanvasElement, quality: Quality, private readonly calm: boolean) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.scene.fog = this.fog;
+
+    this.sky = new Sky(this.daylight);
+    this.grass = new Grass(makeMaps(), this.daylight);
+    this.pollen = new Pollen(this.daylight);
+    const shadow = this.lamp.shadow;
+    shadow.mapSize.set(2048, 2048);
+    Object.assign(shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 400 });
+    shadow.bias = -0.0006;
+    shadow.normalBias = 0.08;
+
+    this.scene.add(
+      this.sky.mesh, makeGround(this.grass.material.uniforms.reach as { value: number }), makeCreek(), makeScenery(), this.grass.group,
+      this.pollen.points, this.deer.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
+    );
+    this.setQuality(quality);
+    this.resize();
+  }
+
+  setQuality(quality: Quality): void {
+    const detail = qualities[quality];
+    this.grass.setDetail(detail.grass);
+    this.sharpness = detail.sharpness;
+    this.renderer.shadowMap.enabled = detail.shadows;
+    this.lamp.castShadow = detail.shadows;
+    this.resize();
+  }
+
+  resize(): void {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.sharpness));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / Math.max(1, h);
+    this.camera.updateProjectionMatrix();
+  }
+
+  render(seconds: number, world: World, gaze: Gaze): void {
+    const { hunter, deer, clock, wind } = world;
+    this.daylight.update(clock.hour);
+    const light = this.daylight;
+
+    const eye = hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye;
+    this.eye += (eye - this.eye) * (1 - Math.exp(-seconds * 9));
+    this.bob += hunter.speed * seconds * 2.6;
+    const bob = this.calm || !hunter.moving ? 0 : Math.sin(this.bob) * 0.022 * Math.min(1.6, hunter.speed / 1.8);
+    this.camera.position.set(hunter.x, groundAt(hunter.x, hunter.z) + this.eye + bob, hunter.z);
+    this.camera.rotation.set(gaze.pitch, gaze.yaw, 0, 'YXZ');
+    const angle = gaze.closer ? closeView : wideView;
+    if (Math.abs(this.camera.fov - angle) > 0.05) {
+      this.camera.fov += (angle - this.camera.fov) * (this.calm ? 1 : 1 - Math.exp(-seconds * 12));
+      this.camera.updateProjectionMatrix();
+    }
+
+    this.sky.update(light);
+    this.fog.color.copy(light.horizon);
+    this.fog.density = light.fog;
+    (this.fill.color as Color).copy(light.sky);
+    this.fill.groundColor.copy(light.ground);
+    this.fill.intensity = light.fill;
+    this.lamp.color.copy(light.light);
+    this.lamp.intensity = light.strength;
+    // Moves in steps, so shadow edges do not shimmer.
+    this.lamp.target.position.set(Math.round(hunter.x / 4) * 4, groundAt(hunter.x, hunter.z), Math.round(hunter.z / 4) * 4);
+    this.lamp.position.copy(this.lamp.target.position).addScaledVector(light.from, 180);
+    this.renderer.shadowMap.needsUpdate = this.frame++ % 3 === 0;
+
+    this.grass.update(seconds, hunter, this.eye, wind, light);
+    this.pollen.update(seconds, wind, light, this.renderer.domElement.height);
+    if (deer.sounds.includes('stamp')) this.deer.stamp();
+    this.deer.update(seconds, deer);
+    this.markers.update(world);
+    this.renderer.render(this.scene, this.camera);
+  }
+}
