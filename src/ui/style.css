@@ -1,0 +1,30 @@
+:root {
+  --ink: #f1ede0;
+  --panel: rgb(29 33 26 / 0.78);
+  --font: system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #1d211a;
+  color: var(--ink);
+  font-family: var(--font);
+}
+
+#view { display: block; width: 100%; height: 100%; }
+
+.fps {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
