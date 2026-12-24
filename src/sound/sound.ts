@@ -69,6 +69,14 @@ export class Sound {
       else this.burst(near * 0.55, 110, 0.12, side);
     }
 
+    for (const h of world.happenings) {
+      if (h === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
+      else if (h === 'hit') this.burst(0.25 + near * 0.6, 150, 0.16, side);
+      else if (h === 'landed') this.burst(0.12, 700, 0.07);
+      else if (h === 'fell') this.burst(near * 0.9, 90, 0.4, side);
+      else if (h === 'pickedUp') this.burst(0.1, 2600, 0.06);
+    }
+
     this.nextBird -= seconds;
     if (this.nextBird <= 0) {
       this.nextBird = 2 + Math.random() * 7;

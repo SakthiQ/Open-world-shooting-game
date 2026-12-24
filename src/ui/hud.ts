@@ -1,6 +1,8 @@
+import { tuning } from '../settings/tuning';
 import type { World } from '../rules/world';
 import type { Cause } from '../rules/memory';
 import { distance } from '../rules/maths';
+import { compassPoint, read, type Sign } from '../rules/signs';
 import type { Controls } from './controls';
 
 export const find = <T extends Element>(selector: string): T => {
@@ -16,9 +18,13 @@ const noticed: Record<Cause, string> = { sight: 'It saw you', sound: 'It heard y
 export class Hud {
   private readonly root = find<HTMLElement>('#hud');
   private readonly parts = {
-    time: find('#time'), closest: find('#closest'), range: find<HTMLElement>('#range'),
+    time: find('#time'), closest: find('#closest'), next: find('#next'), range: find<HTMLElement>('#range'),
     toast: find('#toast'), hint: find<HTMLElement>('#hint'), arrow: find<SVGElement>('#arrow'),
     windName: find('#windName'), posture: find('#posture'), noise: find('#noise'),
+    edges: find<HTMLElement>('#edges'), dot: find<HTMLElement>('#dot'),
+    sign: find('#sign'), signTitle: find('#signTitle'), signDetail: find('#signDetail'),
+    prompt: find<HTMLElement>('#prompt'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
+    kit: find<HTMLElement>('#kit'), arrows: find('#arrows'), focusBar: find<HTMLElement>('#focusBar'),
   };
   private closest = Infinity;
   private reached = 0;
@@ -26,17 +32,32 @@ export class Hud {
   private ran = false;
   private toastLeft = 0;
   private wait = 0;
+  /** What the hunter has worked out so far, which decides the next hint. */
+  private found = { track: false, blood: false };
 
   show(on: boolean): void { this.root.hidden = !on; }
 
-  update(seconds: number, world: World, controls: Controls, inSight: boolean): void {
-    const { deer, hunter, wind } = world;
+  /** Forgets the last hunt. */
+  reset(mode: World['mode']): void {
+    this.closest = Infinity;
+    this.reached = 0;
+    this.close = this.ran = false;
+    this.found = { track: false, blood: false };
+    this.toastLeft = this.wait = 0;
+    this.parts.kit.hidden = mode !== 'hunt';
+    for (const part of ['next', 'closest'] as const) this.parts[part].textContent = '';
+    this.parts.prompt.hidden = true;
+  }
+
+  update(seconds: number, world: World, controls: Controls, inSight: boolean, focusShowing: number): void {
+    const { deer, hunter, wind, bow } = world;
+    const hunting = world.mode === 'hunt';
     const away = distance(hunter, deer);
     const running = deer.mood === 'fleeing';
 
-    if (running && !this.ran) this.toast(noticed[deer.lastCause]);
+    if (running && !this.ran && deer.hits.length === 0) this.toast(noticed[deer.lastCause]);
     this.ran = running;
-    if (!running) {
+    if (!running && !hunting) {
       this.closest = Math.min(this.closest, away);
       if (away <= goalDistance && !this.close) {
         this.close = true;
@@ -45,11 +66,16 @@ export class Hud {
       }
     }
     if (away > 30) this.close = false;
+    if (world.happenings.includes('lost')) this.toast('Fifteen minutes have passed. It counts as lost.');
 
     this.toastLeft -= seconds;
     if (this.toastLeft <= 0) this.parts.toast.classList.remove('on');
 
     this.parts.arrow.style.transform = `rotate(${controls.gaze.yaw - wind.direction + Math.PI}rad)`;
+    this.parts.edges.style.opacity = String(focusShowing);
+    this.parts.dot.style.opacity = String(Math.min(1, bow.draw * 1.6));
+    this.parts.promptBar.style.transform = `scaleX(${world.harvesting})`;
+    this.parts.focusBar.style.transform = `scaleX(${world.focus.charge})`;
     // Text changes a few times a second, which is quicker than anyone reads.
     this.wait -= seconds;
     if (this.wait > 0) return;
@@ -57,8 +83,8 @@ export class Hud {
 
     const set = (part: Element, text: string): void => { if (part.textContent !== text) part.textContent = text; };
     set(this.parts.time, `Day ${world.clock.day}, ${world.clock.label}`);
-    set(this.parts.closest, this.closest < 120
-      ? `Closest ${Math.round(this.closest)} m${this.reached ? `, reached ${this.reached === 1 ? 'once' : `${this.reached} times`}` : ''}` : '');
+    set(this.parts.closest, hunting ? `Facing ${compassPoint(controls.gaze.yaw + Math.PI)}`
+      : this.closest < 120 ? `Closest ${Math.round(this.closest)} m${this.reached ? `, reached ${this.reached === 1 ? 'once' : `${this.reached} times`}` : ''}` : '');
     set(this.parts.windName, wind.speed < 2.4 ? 'Light' : wind.speed < 4.6 ? 'Steady' : 'Strong');
     const hidden = hunter.crouched && hunter.inTallGrass;
     set(this.parts.posture, hidden ? (hunter.moving ? 'Creeping in tall grass' : 'Hidden in tall grass')
@@ -69,6 +95,33 @@ export class Hud {
     set(this.parts.range, `Deer, ${Math.round(away)} m`);
     this.parts.hint.hidden = !controls.needsHelp;
     set(this.parts.hint, controls.captureWorks ? 'Click to look around with the mouse' : 'Hold the mouse button and drag to look around');
+    if (hunting) this.hunt(world, set);
+  }
+
+  private hunt(world: World, set: (part: Element, text: string) => void): void {
+    const { deer, hunter, bow, signs, focus, clock } = world;
+    set(this.parts.arrows, bow.arrows === 1 ? '1 arrow' : `${bow.arrows} arrows`);
+
+    const beside = deer.life === 'dead' && !world.harvest && distance(hunter, deer) < tuning.pelt.harvestWithin;
+    // Blood is plain to see up close. Everything else needs Tracking Focus.
+    const near = signs.nearest(hunter, tuning.signs.readWithin, clock.total);
+    const seen: Sign | undefined = near && !beside && (focus.on || near.kind === 'blood') ? near : undefined;
+    this.parts.sign.classList.toggle('on', Boolean(seen));
+    if (seen) {
+      const { title, detail } = read(seen, clock.total);
+      set(this.parts.signTitle, title);
+      set(this.parts.signDetail, detail);
+      if (seen.kind === 'blood') this.found.blood = true;
+      else this.found.track = true;
+    }
+
+    const arrow = world.arrowNearby();
+    this.parts.prompt.hidden = !(beside || arrow);
+    set(this.parts.promptText, beside ? 'Hold to take the pelt' : 'Pick up the arrow');
+
+    set(this.parts.next, beside ? '' : deer.hits.length === 0
+      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Find its tracks. Try the creek, and hold F to search the ground.'
+      : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');
   }
 
   private toast(text: string): void {

@@ -11,8 +11,8 @@ export const tuning = {
   },
 
   clock: {
-    /** Stage 1 runs fast. The normal day is 48 minutes, or 2880 seconds. */
-    daySeconds: 480,
+    /** The stalk test runs fast, so habits change within one session. */
+    daySeconds: { hunt: 2880, stalk: 480 },
     startHour: 5.5,
     nightStarts: 20,
     nightEnds: 5.5,
@@ -69,6 +69,67 @@ export const tuning = {
     /** How it checks a place that scared it: how far out it stops, and for how long. */
     checkDistance: 42,
     checkSeconds: 9,
+  },
+
+  hurt: {
+    /** How far it runs before it falls, in metres. */
+    heartRun: [18, 48],
+    lungsRun: [60, 115],
+    /** Seconds until it dies, and how long it will still run if you push it. */
+    liverDies: 240,
+    liverRuns: 120,
+    muscleDies: 600,
+    muscleSurvives: 0.8,
+    /** How far it goes before it lies down, and again if you follow too soon. */
+    firstRun: 150,
+    pushedRun: 150,
+    pushedWithin: 45,
+    /** After a wound it notices you from this much further, up to the limit. */
+    wary: 2,
+    waryLimit: 300,
+    lostAfter: 900,
+  },
+
+  signs: {
+    /** Game hours before a sign is gone. */
+    mudHours: 48,
+    groundHours: 12,
+    stride: 0.75,
+    shuffle: 5,
+    bound: 2.6,
+    droppingHours: 1.6,
+    /** Metres between drops of blood, and how far a muscle wound bleeds. */
+    bloodEvery: { heart: 0.6, lungs: 0.9, liver: 1.7, spine: 0.3, muscle: 3 },
+    muscleBleeds: 70,
+    readWithin: 2.6,
+  },
+
+  focus: { reach: 10, movingSeconds: 10, stillSeconds: 40, refillSeconds: 20 },
+
+  bow: {
+    speed: 55,
+    drawSeconds: 1.15,
+    /** Below this share of a full draw, letting go just lowers the bow. */
+    leastDraw: 0.4,
+    steadySeconds: 4,
+    nockSeconds: 1.1,
+    arrows: 10,
+    /** The aiming point is right at this distance. Arrows drop below it further out. */
+    sightedAt: 20,
+    gravity: 9.81,
+    /** How strongly air slows the arrow and pushes it sideways. */
+    drag: 0.0016,
+    pickUpWithin: 2.4,
+    startles: 12,
+  },
+
+  pelt: {
+    base: 5,
+    quality: [0, 0.4, 1, 1.5],
+    freshLossPerHour: 0.1 / 6,
+    leastFresh: 0.3,
+    harvestSeconds: 1.6,
+    harvestWithin: 2.6,
   },
 
   memory: {

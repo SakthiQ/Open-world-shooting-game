@@ -1,6 +1,7 @@
 import type { Gaze } from '../graphics/view';
 import type { Steps } from '../rules/hunter';
 import { clamp } from '../rules/maths';
+import type { Actions } from '../rules/world';
 
 /** Keyboard and mouse. Works by dragging where the browser will not capture the mouse. */
 export class Controls {
@@ -32,11 +33,12 @@ export class Controls {
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active) return;
       if (e.button === 2) this.held.add('Closer');
-      else if (!this.captured) { this.dragging = true; this.capture(); }
+      else if (this.captured) this.held.add('Pull');
+      else { this.dragging = true; this.capture(); }
     });
     addEventListener('mouseup', (e) => {
       if (e.button === 2) this.held.delete('Closer');
-      else this.dragging = false;
+      else { this.dragging = false; this.held.delete('Pull'); }
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
@@ -69,6 +71,12 @@ export class Controls {
   release(): void {
     this.held.clear();
     this.dragging = false;
+  }
+
+  /** Hands and eyes. The caller adds the bow's unsteadiness to where they look. */
+  actions(yaw: number, pitch: number): Actions {
+    const down = (...keys: string[]): boolean => this.active && keys.some((k) => this.held.has(k));
+    return { pull: down('Pull', 'Space'), lower: down('KeyX'), focus: down('KeyF'), use: down('KeyE'), yaw, pitch };
   }
 
   steps(): Steps {

@@ -21,7 +21,7 @@ export class TestPanel {
       <div class="meter"><i></i>${[curiousAt, alarmedAt, fleeAt].map((v) => `<b style="left:${v}%"></b>`).join('')}</div>
       <dl>
         ${row('Awareness', 'awareness')}${row('Mood', 'mood')}${row('Going to', 'goal')}${row('Distance', 'away')}
-        ${row('Sight', 'sight')}${row('Hearing', 'sound')}${row('Smell', 'scent')}${row('Wind', 'wind')}
+        ${row('Sight', 'sight')}${row('Hearing', 'sound')}${row('Smell', 'scent')}${row('Wind', 'wind')}${row('Body', 'body')}
       </dl>
       <h3>Scares remembered</h3>
       <ul>${spots.map((s) => `<li><span>${s.name}</span><span data-id="${s.name}"></span></li>`).join('')}</ul>
@@ -31,6 +31,8 @@ export class TestPanel {
         <button type="button" data-do="turn">Skip to night</button>
         <button type="button" data-do="scare">Scare it here</button>
         <button type="button" data-do="forget">Clear memory</button>
+        <button type="button" data-do="near">Stand 20 m away</button>
+        <button type="button" data-do="calm">Calm it down</button>
       </div>`;
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-id]')) this.parts[el.dataset.id!] = el;
     this.fill = this.root.querySelector<HTMLElement>('.meter i')!;
@@ -55,6 +57,13 @@ export class TestPanel {
     if (action === 'turn') world.skip(((isNight ? tuning.clock.nightEnds : tuning.clock.nightStarts) - hour + 24) % 24 + 0.05);
     if (action === 'scare') world.deer.memory.scare(world.deer, 'sight');
     if (action === 'forget') world.deer.memory.places = [];
+    if (action === 'calm') { world.deer.awareness = 0; world.deer.hideLeft = 0; }
+    if (action === 'near') {
+      const side = world.deer.heading + Math.PI / 2;
+      world.hunter.x = world.deer.x + Math.sin(side) * 20;
+      world.hunter.z = world.deer.z + Math.cos(side) * 20;
+      world.deer.awareness = 0;
+    }
   }
 
   update(seconds: number): void {
@@ -72,6 +81,7 @@ export class TestPanel {
     set('sight', `+${deer.feels.sight.toFixed(1)} a second`);
     set('sound', `+${deer.feels.sound.toFixed(0)} a second`);
     set('scent', `+${deer.feels.scent.toFixed(0)} a breath`);
+    set('body', deer.hits.length ? `${deer.life}, ${deer.hits.join(', ')}` : deer.life);
     set('wind', `${wind.speed.toFixed(1)} m/s`);
     for (const s of spots) set(s.name, String(deer.memory.scaresAt(s)));
     const others = deer.memory.places.filter((p) => spots.every((s) => distance(s, p) > tuning.memory.placeRadius)).length;

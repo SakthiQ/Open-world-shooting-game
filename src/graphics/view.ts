@@ -6,11 +6,15 @@ import { tuning } from '../settings/tuning';
 import { qualities, type Quality } from '../settings/quality';
 import { groundAt } from '../rules/meadow';
 import type { World } from '../rules/world';
+import { Arrows } from './arrows';
 import { Daylight } from './daylight';
 import { DeerModel } from './deerModel';
 import { Grass } from './grass';
 import { makeCreek, makeGround, makeMaps } from './ground';
+import { Hands } from './hands';
 import { Markers } from './markers';
+import { Marks } from './marks';
+import type { Models } from './models';
 import { Pollen } from './pollen';
 import { makeScenery } from './scenery';
 import { Sky } from './sky';
@@ -19,14 +23,19 @@ export interface Gaze { yaw: number; pitch: number; closer: boolean }
 
 const wideView = 65;
 const closeView = 17;
+const aimingView = 54;
+const closeAimingView = 34;
 
 export class View {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(wideView, 1, 0.08, 900);
-  readonly deer = new DeerModel();
+  readonly deer: DeerModel;
+  readonly marks = new Marks();
   readonly markers = new Markers();
   readonly daylight = new Daylight();
   private readonly scene = new Scene();
+  private readonly hands: Hands;
+  private readonly arrows: Arrows;
   private readonly sky: Sky;
   private readonly grass: Grass;
   private readonly pollen: Pollen;
@@ -38,13 +47,17 @@ export class View {
   private bob = 0;
   private frame = 0;
 
-  constructor(private readonly canvas: HTMLCanvasElement, quality: Quality, private readonly calm: boolean) {
+  constructor(private readonly canvas: HTMLCanvasElement, models: Models, quality: Quality, private readonly calm: boolean) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.scene.fog = this.fog;
 
+    this.deer = new DeerModel(models.deer);
+    this.arrows = new Arrows(models.hunter.getObjectByName('arrow')!.clone());
+    this.hands = new Hands(models.hunter, calm);
+    this.camera.add(this.hands.group);
     this.sky = new Sky(this.daylight);
     this.grass = new Grass(makeMaps(), this.daylight);
     this.pollen = new Pollen(this.daylight);
@@ -56,7 +69,7 @@ export class View {
 
     this.scene.add(
       this.sky.mesh, makeGround(this.grass.material.uniforms.reach as { value: number }), makeCreek(), makeScenery(), this.grass.group,
-      this.pollen.points, this.deer.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
+      this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camera, this.deer.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
     );
     this.setQuality(quality);
     this.resize();
@@ -90,7 +103,8 @@ export class View {
     const bob = this.calm || !hunter.moving ? 0 : Math.sin(this.bob) * 0.022 * Math.min(1.6, hunter.speed / 1.8);
     this.camera.position.set(hunter.x, groundAt(hunter.x, hunter.z) + this.eye + bob, hunter.z);
     this.camera.rotation.set(gaze.pitch, gaze.yaw, 0, 'YXZ');
-    const angle = gaze.closer ? closeView : wideView;
+    const aiming = world.bow.draw > 0.15;
+    const angle = aiming ? (gaze.closer ? closeAimingView : aimingView) : gaze.closer ? closeView : wideView;
     if (Math.abs(this.camera.fov - angle) > 0.05) {
       this.camera.fov += (angle - this.camera.fov) * (this.calm ? 1 : 1 - Math.exp(-seconds * 12));
       this.camera.updateProjectionMatrix();
@@ -114,6 +128,13 @@ export class View {
     if (deer.sounds.includes('stamp')) this.deer.stamp();
     this.deer.update(seconds, deer);
     this.markers.update(world);
+    const hunting = world.mode === 'hunt';
+    this.marks.plain.visible = hunting;
+    this.marks.update(seconds, world, light);
+    this.arrows.update(world.arrows);
+    // Out of the way while looking closer.
+    this.hands.group.visible = hunting && (aiming || !gaze.closer);
+    this.hands.update(seconds, world.bow, hunter.speed);
     this.renderer.render(this.scene, this.camera);
   }
 }

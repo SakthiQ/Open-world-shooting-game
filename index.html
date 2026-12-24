@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1c2119" />
-    <meta name="description" content="A slow, first-person hunting game set in 1908. Stage 1: get close to a deer that notices everything." />
+    <meta name="description" content="A slow, first-person hunting game set in 1908. Track a deer that sees, hears, smells and remembers you." />
     <title>Wilderness Trail</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c2119'/%3E%3Cg fill='%23e3a84f'%3E%3Cpath d='M14.6 5C10.4 8.5 9 15 11 26c3-1.5 4.3-4 4.3-8.5C15.3 13 15.2 9 14.6 5Z'/%3E%3Cpath d='M17.4 5C21.6 8.5 23 15 21 26c-3-1.5-4.3-4-4.3-8.5C16.7 13 16.8 9 17.4 5Z'/%3E%3C/g%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/ui/style.css" />
@@ -13,12 +13,17 @@
     <canvas id="view" aria-label="The meadow, seen through your eyes"></canvas>
 
     <div id="hud" class="hud" hidden>
+      <div id="edges" class="hud-edges"></div>
       <div class="hud-time">
         <p id="time" class="time"></p>
         <p id="closest" class="quiet"></p>
+        <p id="next" class="next"></p>
       </div>
       <p id="fps" class="hud-rate"></p>
+      <i id="dot" class="hud-dot"></i>
       <p id="range" class="hud-range" hidden></p>
+      <div id="sign" class="hud-sign"><p id="signTitle"></p><p id="signDetail" class="quiet"></p></div>
+      <p id="prompt" class="hud-prompt" hidden><kbd>E</kbd> <span id="promptText"></span><i id="promptBar"></i></p>
       <p id="toast" class="hud-toast" role="status"></p>
       <p id="hint" class="hud-hint" hidden></p>
       <div id="wind" class="hud-wind">
@@ -32,14 +37,27 @@
         <p id="posture"></p>
         <p id="noise" class="quiet"></p>
       </div>
+      <div id="kit" class="hud-kit" hidden>
+        <p id="arrows"></p>
+        <p id="focusName" class="quiet">Tracking Focus</p>
+        <div class="focus-bar"><i id="focusBar"></i></div>
+      </div>
     </div>
 
     <dialog id="menu" class="menu" aria-labelledby="title" tabindex="-1">
       <h1 id="title">Wilderness Trail</h1>
       <p id="goal" class="goal"></p>
-      <p class="advice">It can see, hear and smell you. Crouch in the tall grass, move slowly, and keep the wind in your face.</p>
+      <p id="advice" class="advice"></p>
 
-      <p id="noKeyboard" class="notice" hidden>This stage needs a keyboard and mouse. You can look at the meadow here, but not walk in it.</p>
+      <p id="noKeyboard" class="notice" hidden>This game needs a keyboard and mouse. You can look at the meadow here, but not walk in it.</p>
+
+      <fieldset id="modes" class="choice">
+        <legend>Play</legend>
+        <div class="segments two">
+          <label><input type="radio" name="mode" value="hunt" /><span>Full hunt</span></label>
+          <label><input type="radio" name="mode" value="stalk" /><span>Stalk test</span></label>
+        </div>
+      </fieldset>
 
       <button id="play" class="primary" type="button"></button>
 
@@ -48,8 +66,22 @@
         <div><dt><kbd>C</kbd></dt><dd>Crouch or stand</dd></div>
         <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
         <div><dt><kbd>Z</kbd> or right mouse</dt><dd>Look closer</dd></div>
+        <div data-hunt><dt><kbd>F</kbd></dt><dd>Hold to track</dd></div>
+        <div data-hunt><dt>Left mouse or <kbd>Space</kbd></dt><dd>Hold to draw, let go to shoot</dd></div>
+        <div data-hunt><dt><kbd>X</kbd></dt><dd>Lower the bow</dd></div>
+        <div data-hunt><dt><kbd>E</kbd></dt><dd>Pick up, or hold to take the pelt</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
       </dl>
+
+      <details class="blood" data-hunt>
+        <summary>What blood tells you</summary>
+        <dl>
+          <div><dt>Heavy, dark red</dt><dd>Heart. It fell close by.</dd></div>
+          <div><dt>Bright, with bubbles</dt><dd>Lungs. A short trail.</dd></div>
+          <div><dt>Dark, steady drops</dt><dd>Liver. Wait before you follow, or it runs again.</dd></div>
+          <div><dt>Thin, far apart</dt><dd>Muscle. It will probably live.</dd></div>
+        </dl>
+      </details>
 
       <fieldset class="choice">
         <legend>Graphics</legend>
@@ -63,6 +95,19 @@
         <label><input id="soundOn" type="checkbox" checked /> Sound</label>
         <label><input id="arrowOn" type="checkbox" checked /> Wind arrow</label>
       </div>
+    </dialog>
+
+    <dialog id="result" class="menu result" aria-labelledby="resultTitle" tabindex="-1">
+      <h2 id="resultTitle"></h2>
+      <p id="stars" class="stars"></p>
+      <p id="why" class="goal"></p>
+      <p id="showed" class="advice"></p>
+      <table class="worth">
+        <tbody id="worth"></tbody>
+        <tfoot><tr><th scope="row">This pelt</th><td id="pays"></td></tr></tfoot>
+      </table>
+      <p id="earned" class="advice"></p>
+      <button id="again" class="primary" type="button">Sleep until dawn</button>
     </dialog>
 
     <aside id="panel" class="panel" aria-label="Test panel" hidden></aside>

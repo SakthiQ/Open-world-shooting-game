@@ -3,7 +3,7 @@ import { Deer, type Surroundings } from '../src/rules/deer';
 import { randomFrom, type Point } from '../src/rules/maths';
 import type { Presence } from '../src/rules/senses';
 
-export const dayTime: Surroundings = { hour: 7, night: false, wind: { direction: 0, speed: 0 } };
+export const dayTime: Surroundings = { hour: 7, night: false, wind: { direction: 0, speed: 0 }, hourSeconds: 20 };
 
 export const person = (at: Point, extra: Partial<Presence> = {}): Presence =>
   ({ ...at, crouched: false, moving: false, inTallGrass: false, noise: 0, ...extra });

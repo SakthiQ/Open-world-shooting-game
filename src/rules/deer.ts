@@ -1,16 +1,16 @@
 import { tuning } from '../settings/tuning';
-import { secondsPerHour } from './clock';
-import { clamp, directionTo, distance, radians, turn, turnTowards, type Point } from './maths';
+import { worseOf, type Organ, type Pose } from './body';
+import { clamp, directionTo, distance, mix, radians, turn, turnTowards, type Point } from './maths';
 import { canSee, keepClear, spots, thickets, type Need, type Spot } from './meadow';
 import { chooseSpot, Memory, type Cause } from './memory';
 import { hearingGain, scentPerBreath, sightGain, type Air, type Presence } from './senses';
 
 export type Mood = 'calm' | 'curious' | 'alarmed' | 'fleeing';
-/** What its body is doing, for the model to act out. */
-export type Pose = 'walk' | 'graze' | 'drink' | 'rest' | 'watch' | 'check' | 'stamp' | 'run' | 'hide';
+/** Down means it cannot rise, but still needs a finishing shot. */
+export type Life = 'well' | 'hurt' | 'down' | 'dead';
 export type DeerSound = 'snort' | 'stamp';
 
-export interface Surroundings { hour: number; night: boolean; wind: Air }
+export interface Surroundings { hour: number; night: boolean; wind: Air; hourSeconds: number }
 
 /** What it wants through the day. Night visits give it a safe time to use a place it fears. */
 const day: readonly { from: number; need: Need }[] = [
@@ -23,7 +23,7 @@ const day: readonly { from: number; need: Need }[] = [
 
 export const needAt = (hour: number): Need => (day.findLast((slot) => hour >= slot.from) ?? day[day.length - 1]!).need;
 
-const { deer: body, senses } = tuning;
+const { deer: body, hurt, senses } = tuning;
 const eye = 1.35;
 
 export class Deer {
@@ -42,6 +42,11 @@ export class Deer {
   /** Where it thinks the trouble is. */
   attention: Point = { x: 0, z: 0 };
   hideLeft = 0;
+  life: Life = 'well';
+  /** Every arrow that hit, in order, without the finishing shot. */
+  readonly hits: Organ[] = [];
+  /** What it is bleeding from. */
+  bleeding: Organ | undefined;
   /** What gave the hunter away most recently. */
   lastCause: Cause = 'sight';
   sounds: DeerSound[] = [];
@@ -57,19 +62,27 @@ export class Deer {
   private wanderLeft = 0;
   private stampIn = 0;
   private restingFor = 0;
+  private hourSeconds = 20;
+  private wary = 1;
+  private dieIn = Infinity;
+  /** Metres until a heart or lung shot brings it down. */
+  private fallsAfter = Infinity;
+  private runLeft = 0;
+  private sinceHurt = 0;
+  private survives: boolean | undefined;
 
-  constructor(public x: number, public z: number, private readonly random: () => number) {}
+  constructor(public x: number, public z: number, private readonly random: () => number, readonly size = 1) {}
 
   tick(seconds: number, hunter: Presence | undefined, around: Surroundings): void {
     this.sounds = [];
-    this.memory.tick(seconds / tuning.clock.daySeconds);
+    this.hourSeconds = around.hourSeconds;
+    if (this.life === 'dead' || this.life === 'down') { this.speed = 0; return; }
+    this.memory.tick(seconds / (around.hourSeconds * 24));
     const gained = hunter ? this.sense(seconds, hunter, around) : 0;
     if (!hunter) this.feels.sight = this.feels.sound = this.feels.scent = 0;
 
-    if (this.mood === 'fleeing') {
-      this.flee(seconds, gained, hunter);
-      return;
-    }
+    if (this.life === 'hurt') { this.suffer(seconds, gained, hunter); return; }
+    if (this.mood === 'fleeing') { this.flee(seconds, gained, hunter); return; }
     this.awareness = clamp(this.awareness + gained - senses.fadePerSecond * seconds, 0, 100);
     for (const c of Object.keys(this.blame) as Cause[]) this.blame[c] *= Math.exp(-seconds / 12);
 
@@ -81,8 +94,8 @@ export class Deer {
 
   private sense(seconds: number, hunter: Presence, around: Surroundings): number {
     const view = canSee(this, eye, hunter, hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye);
-    const sight = sightGain(this, this.facing, hunter, around.night, view) * seconds;
-    const sound = hearingGain(this, hunter) * seconds;
+    const sight = sightGain(this, this.facing, hunter, around.night, view, this.wary) * seconds;
+    const sound = hearingGain(this, hunter, this.wary) * seconds;
     this.breathIn -= seconds;
     let scent = 0;
     if (this.breathIn <= 0) {
@@ -126,6 +139,86 @@ export class Deer {
     }
   }
 
+  /** Something landed close by. It does not know what. */
+  startle(at: Point): void {
+    if (this.life !== 'well' || this.mood === 'fleeing') return;
+    this.awareness = Math.max(this.awareness, body.alarmedAt + 5);
+    this.attention = { x: at.x, z: at.z };
+  }
+
+  /** An arrow hits. What happens next depends on what it went through. */
+  strike(organ: Organ, from: Point): void {
+    if (this.life === 'dead') return;
+    if (this.life === 'down') { this.die(); return; }
+    this.hits.push(organ);
+    this.bleeding = this.bleeding ? worseOf(this.bleeding, organ) : organ;
+    this.attention = { x: from.x, z: from.z };
+    this.sinceHurt = 0;
+    this.wary = hurt.wary;
+    this.sounds.push('snort');
+
+    if (organ === 'spine') {
+      this.life = 'down';
+      this.pose = 'down';
+      this.speed = 0;
+      this.awareness = 100;
+      return;
+    }
+    if (organ === 'muscle') this.survives ??= this.random() < hurt.muscleSurvives;
+    if (organ === 'muscle' && this.survives && this.life === 'well') { this.startFleeing(from); return; }
+
+    const within = ([low, high]: readonly [number, number]): number => mix(low, high, this.random());
+    const collapse = organ === 'heart' ? within(hurt.heartRun) : organ === 'lungs' ? within(hurt.lungsRun) : Infinity;
+    const dies = organ === 'liver' ? hurt.liverDies : organ === 'muscle' && !this.survives ? hurt.muscleDies : Infinity;
+    this.dieIn = Math.min(this.dieIn, dies);
+    this.fallsAfter = Math.min(this.fallsAfter, collapse);
+    this.runLeft = Math.min(collapse, hurt.firstRun);
+    this.life = 'hurt';
+    this.mood = 'fleeing';
+    this.awareness = body.fleeAt;
+    this.runFrom(from);
+  }
+
+  private die(): void {
+    this.life = 'dead';
+    this.pose = 'dead';
+    this.speed = 0;
+    this.awareness = 0;
+    this.mood = 'calm';
+  }
+
+  /** Badly hurt: it runs, lies down, and runs again if it is pushed too soon. */
+  private suffer(seconds: number, gained: number, hunter: Point | undefined): void {
+    this.sinceHurt += seconds;
+    this.dieIn -= seconds;
+    if (this.dieIn <= 0 || this.fallsAfter <= 0) { this.die(); return; }
+
+    if (this.runLeft > 0) {
+      if (!this.fleeTo || distance(this, this.fleeTo) < 3) this.runFrom(this.attention);
+      const before = { x: this.x, z: this.z };
+      // It slows as it weakens.
+      const strength = this.fallsAfter < Infinity ? clamp(this.fallsAfter / 40, 0.35, 1) : 0.8;
+      this.pose = 'run';
+      this.moveTo(this.fleeTo!, body.fleeSpeed * strength, seconds, 4);
+      this.facing = this.heading;
+      const moved = distance(before, this);
+      this.runLeft -= moved;
+      this.fallsAfter -= moved;
+      return;
+    }
+    this.pose = 'rest';
+    this.speed = 0;
+    this.look(directionTo(this, this.attention), seconds, 1);
+    this.panic = Math.max(0, this.panic + gained - senses.fadePerSecond * seconds);
+    const strongEnough = this.bleeding !== 'liver' || this.sinceHurt < hurt.liverRuns;
+    if (!hunter || !strongEnough) return;
+    if (this.panic > 40 || distance(this, hunter) < hurt.pushedWithin) {
+      this.runLeft = hurt.pushedRun;
+      this.sounds.push('snort');
+      this.runFrom(hunter);
+    }
+  }
+
   private startFleeing(hunter: Point | undefined): void {
     const cause = (Object.keys(this.blame) as Cause[]).sort((a, b) => this.blame[b] - this.blame[a])[0]!;
     this.lastCause = cause;
@@ -136,7 +229,7 @@ export class Deer {
     this.wander = undefined;
     this.mood = 'fleeing';
     this.awareness = body.fleeAt;
-    this.hideLeft = body.hideHours * secondsPerHour();
+    this.hideLeft = body.hideHours * this.hourSeconds;
     this.sounds.push('snort');
     this.runFrom(hunter ?? this.attention);
   }
@@ -171,7 +264,7 @@ export class Deer {
       // Followed into cover, it runs again. That is the same scare, not a new one.
       this.panic = Math.max(0, this.panic + gained - senses.fadePerSecond * seconds);
       if (this.panic > 40 && hunter) {
-        this.hideLeft = body.hideHours * secondsPerHour();
+        this.hideLeft = body.hideHours * this.hourSeconds;
         this.runFrom(hunter);
       }
     }
