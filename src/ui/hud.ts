@@ -9,6 +9,7 @@ import { dollars } from './result';
 import { compassPoint, read, type Sign } from '../rules/signs';
 import { scentReach } from '../rules/senses';
 import { Bear, type Stand } from '../rules/bear';
+import { goals } from '../rules/story';
 import { Skunk } from '../rules/skunk';
 import type { Controls } from './controls';
 
@@ -34,7 +35,7 @@ const bearSays: Record<Stand, string> = {
 export class Hud {
   private readonly root = find<HTMLElement>('#hud');
   private readonly parts = {
-    time: find('#time'), closest: find('#closest'), next: find('#next'), range: find<HTMLElement>('#range'),
+    time: find('#time'), closest: find('#closest'), goalNow: find<HTMLElement>('#goalNow'), next: find('#next'), range: find<HTMLElement>('#range'),
     toast: find('#toast'), hint: find<HTMLElement>('#hint'), arrow: find<SVGElement>('#arrow'),
     windName: find('#windName'), posture: find('#posture'), noise: find('#noise'),
     edges: find<HTMLElement>('#edges'), dot: find<HTMLElement>('#dot'),
@@ -50,6 +51,10 @@ export class Hud {
   private ran = new Set<Animal>();
   /** How far a skunk's warning had gone a moment ago. */
   private stage = 0;
+  /** The bow has been drawn at least once, so its lesson is over. */
+  private drew = false;
+  /** Told about each sign that is read, for the map. */
+  onRead: (sign: Sign) => void = () => {};
   private haze = 0;
   private saidRain = false;
   private saidQuiet = false;
@@ -77,7 +82,8 @@ export class Hud {
     this.found = { track: false, blood: false };
     this.stands.clear();
     this.toastLeft = this.wait = this.stage = this.haze = this.sting = 0;
-    this.parts.kit.hidden = this.parts.health.hidden = mode !== 'hunt';
+    this.drew = false;
+    this.parts.kit.hidden = this.parts.health.hidden = this.parts.goalNow.hidden = mode !== 'hunt';
     for (const part of ['next', 'closest'] as const) this.parts[part].textContent = '';
     this.parts.prompt.hidden = true;
   }
@@ -185,6 +191,7 @@ export class Hud {
     this.parts.hint.hidden = !controls.needsHelp;
     set(this.parts.hint, controls.captureWorks ? 'Click to look around with the mouse' : 'Hold the mouse button and drag to look around');
     if (hunting) this.hunt(world, set);
+    else set(this.parts.next, 'Stalk test: you have no bow here.');
   }
 
   private campIs(hunter: World['hunter']): string {
@@ -215,15 +222,25 @@ export class Hud {
       const { title, detail } = read(seen, clock.total);
       set(this.parts.signTitle, title);
       set(this.parts.signDetail, detail);
+      this.onRead(seen);
       if (seen.kind === 'blood') this.found.blood = true;
       else this.found.track = true;
     }
 
     const arrow = world.arrowNearby();
-    this.parts.prompt.hidden = !(wrapping || beside || arrow || world.canSleep);
+    const page = beside ? undefined : world.story.pageNearby(hunter);
+    this.parts.prompt.hidden = !(wrapping || beside || page || arrow || world.canSleep);
     set(this.parts.promptKey, wrapping ? 'B' : 'E');
-    set(this.parts.promptText, wrapping ? 'Keep still' : beside ? 'Hold to take the pelt' : arrow ? 'Pick up the arrow' : pack.carried.length ? 'Hold to sleep and sell your pelts' : 'Hold to sleep until dawn');
+    set(this.parts.promptText, wrapping ? 'Keep still' : beside ? 'Hold to take the pelt' : page ? 'Read' : arrow ? 'Pick up the arrow' : pack.carried.length ? 'Hold to sleep and sell your pelts' : 'Hold to sleep until dawn');
 
+    const { step } = world.story;
+    const { title, detail } = goals[step];
+    if (bow.draw > 0) this.drew = true;
+    this.parts.goalNow.hidden = Boolean(world.quarry);
+    set(this.parts.goalNow, title);
+    // Once something is hit, following it matters more than the story.
+    if (!world.quarry && !beside && step !== 'done' && step !== 'hunt') { set(this.parts.next, detail); return; }
+    if (step === 'hunt' && !this.drew && !beside && !world.quarry) { set(this.parts.next, 'You have Tom’s bow. Hold the left mouse button to draw it, and let go to shoot.'); return; }
     set(this.parts.next, beside ? '' : !world.quarry && pack.carried.length ? 'Take your pelts back to camp and sleep to sell them, or keep hunting.' : !world.quarry
       ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, short grass, old bare pines, dug-up earth, berry bushes and the forest to the north. Hold F to search for tracks.'
       : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');

@@ -20,6 +20,7 @@
       <div class="hud-time">
         <p id="time" class="time"></p>
         <p id="closest" class="quiet"></p>
+        <p id="goalNow" class="goal-now" hidden></p>
         <p id="next" class="next"></p>
       </div>
       <p id="fps" class="hud-rate"></p>
@@ -33,6 +34,11 @@
         <p>Skunk spray on you</p>
         <p id="stinkFor" class="quiet"></p>
         <div class="focus-bar"><i id="stinkBar"></i></div>
+      </div>
+      <div id="miniMap" class="hud-map">
+        <canvas id="mini" aria-label="Map of the land around you, north at the top"></canvas>
+        <b>N</b>
+        <span><kbd>M</kbd></span>
       </div>
       <div id="wind" class="hud-wind">
         <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
@@ -58,6 +64,30 @@
       </div>
     </div>
 
+    <div id="mapSheet" class="map-sheet" hidden>
+      <canvas id="bigMap" aria-label="Tom’s map of the whole valley, north at the top"></canvas>
+      <ul>
+        <li><i class="key-you"></i>You</li>
+        <li><i class="key-camp"></i>Camp</li>
+        <li><i class="key-goal"></i>Next page</li>
+        <li><i class="key-sign"></i>Signs you read</li>
+        <li class="quiet"><kbd>M</kbd> Close</li>
+      </ul>
+    </div>
+
+    <div id="film" class="film" hidden>
+      <div id="filmDark" class="film-dark"></div>
+      <h2 id="filmTitle"></h2>
+      <p id="filmWords" aria-live="polite"></p>
+      <button id="filmSkip" type="button">Skip <kbd>Esc</kbd></button>
+    </div>
+
+    <dialog id="paper" class="paper" aria-labelledby="paperTitle" tabindex="-1">
+      <h2 id="paperTitle"></h2>
+      <div id="paperText"></div>
+      <button id="paperClose" class="primary" type="button">Put it away</button>
+    </dialog>
+
     <dialog id="menu" class="menu" aria-labelledby="title" tabindex="-1">
       <h1 id="title">Wilderness Trail</h1>
       <p id="goal" class="goal"></p>
@@ -75,6 +105,7 @@
 
       <p id="note" class="notice" hidden></p>
       <button id="play" class="primary" type="button"></button>
+      <button id="again-film" class="plain" type="button" hidden>Watch the opening again</button>
       <button id="fresh" class="plain" type="button" hidden>New game</button>
       <div id="sure" class="sure" role="group" aria-labelledby="sureText" hidden>
         <p id="sureText">Start over? This erases your money, your pelts and everything the animals remember.</p>
@@ -88,10 +119,11 @@
         <div><dt><kbd>Z</kbd> or right mouse</dt><dd>Look closer, or through the scope</dd></div>
         <div data-hunt><dt><kbd>1</kbd><kbd>2</kbd></dt><dd>Bow or rifle</dd></div>
         <div data-hunt><dt><kbd>R</kbd></dt><dd>Hold to load the rifle</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Open or close the map</dd></div>
         <div data-hunt><dt><kbd>F</kbd></dt><dd>Hold to track</dd></div>
         <div data-hunt><dt>Left mouse or <kbd>Space</kbd></dt><dd>Hold to draw, let go to shoot</dd></div>
         <div data-hunt><dt><kbd>X</kbd></dt><dd>Lower the bow</dd></div>
-        <div data-hunt><dt><kbd>E</kbd></dt><dd>Pick up, or hold to take a pelt or sleep</dd></div>
+        <div data-hunt><dt><kbd>E</kbd></dt><dd>Pick up or read, or hold to take a pelt or sleep</dd></div>
         <div data-hunt><dt><kbd>B</kbd></dt><dd>Stand still and hold to bandage</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
       </dl>
@@ -127,6 +159,7 @@
       <div class="switches">
         <label><input id="soundOn" type="checkbox" checked /> Sound</label>
         <label><input id="arrowOn" type="checkbox" checked /> Wind arrow</label>
+        <label><input id="mapOn" type="checkbox" checked /> Mini map</label>
       </div>
     </dialog>
 

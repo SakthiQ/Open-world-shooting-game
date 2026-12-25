@@ -15,6 +15,7 @@ import { Quiet } from './quiet';
 import { Rifle, rifleLift } from './rifle';
 import { Signs } from './signs';
 import { Skunk } from './skunk';
+import { Story, type Page } from './story';
 import { Weather } from './weather';
 import { Wind } from './wind';
 
@@ -46,7 +47,7 @@ export interface Actions {
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, bandage: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked' | 'fired' | 'empty' | 'loaded' | 'swapped';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked' | 'fired' | 'empty' | 'loaded' | 'swapped' | 'read';
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
@@ -68,6 +69,9 @@ export class World {
   readonly bow = new Bow();
   readonly rifle = new Rifle();
   weapon: Weapon = 'bow';
+  readonly story = new Story();
+  /** The page being read, until the card is closed. */
+  reading: Page | undefined;
   readonly arrows: Arrow[] = [];
   /** What happened during the last tick. */
   happenings: Happening[] = [];
@@ -118,7 +122,7 @@ export class World {
     this.happenings = [];
     this.calls = [];
     this.owed += Math.min(seconds, 0.25);
-    while (this.owed >= step && !this.beaten && !this.happenings.some((h) => h.what === 'slept')) {
+    while (this.owed >= step && !this.beaten && !this.happenings.some((h) => h.what === 'slept' || h.what === 'read')) {
       this.owed -= step;
       this.hunter.tick(step, steps, this.weather.rain);
       if (this.hunter.cracked) this.happenings.push({ what: 'cracked' });
@@ -132,6 +136,7 @@ export class World {
   sleep(): { pelts: number; worth: number } {
     const sold = { pelts: this.pack.carried.length, worth: this.pack.carriedWorth };
     this.pack.bringBack();
+    this.story.slept(sold.pelts);
     this.untilMorning();
     return sold;
   }
@@ -142,6 +147,7 @@ export class World {
    */
   wake(): { pelts: number; worth: number } {
     const lost = this.pack.lose();
+    this.story.lostPelts();
     this.untilMorning();
     return lost;
   }
@@ -283,6 +289,13 @@ export class World {
     }
 
     const beside = this.carcassNearby();
+    const page = beside ? undefined : this.story.pageNearby(hunter);
+    if (page && actions.use) {
+      this.reading = page;
+      this.story.turnPage();
+      this.happenings.push({ what: 'read' });
+      return;
+    }
     if (beside && actions.use) {
       this.harvesting += seconds / tuning.pelt.harvestSeconds;
       if (this.harvesting >= 1) this.takePelt(beside);
@@ -403,6 +416,7 @@ export class World {
     };
     hunt.taken = true;
     this.pack.add(price(worth));
+    this.story.tookPelt();
     this.harvesting = 0;
     this.harvest = { ...worth, animal: species.name, hits: [...animal.hits], why, pays: price(worth), minutes: (hunt.sinceHit ?? 0) / 60 };
     const inside = this.arrows.filter((a) => a.hit === animal && !a.bullet).length;

@@ -12,6 +12,7 @@ import { Arrows } from './arrows';
 import { Camp } from './camp';
 import { Clouds } from './clouds';
 import { Daylight } from './daylight';
+import type { Frame } from './film';
 import { Fireflies } from './fireflies';
 import { Grass } from './grass';
 import { makeBrook, makeCreek, makeGround, makeMaps } from './ground';
@@ -20,6 +21,8 @@ import { Herd } from './herd';
 import { Markers } from './markers';
 import { Marks } from './marks';
 import type { Models } from './models';
+import { Papers } from './papers';
+import { Person, strangerLook, wrenLook } from './person';
 import { Pollen } from './pollen';
 import { makeScenery } from './scenery';
 import { Rain } from './rain';
@@ -52,6 +55,8 @@ export class View {
   private seen: World['happenings'] | undefined;
   private readonly arrows: Arrows;
   private readonly camp: Camp;
+  private readonly papers: Papers;
+  private readonly people = { wren: new Person(wrenLook), stranger: new Person(strangerLook) };
   private readonly woods = new Woods();
   private shade = 0;
   private readonly rain = new Rain(this.daylight);
@@ -82,6 +87,7 @@ export class View {
     this.herd = new Herd(models);
     this.arrows = new Arrows(models.hunter.getObjectByName('arrow')!.clone());
     this.camp = new Camp(calm);
+    this.papers = new Papers(calm);
     this.hands = new Hands(models.hunter, calm);
     this.rifle = new RifleHands(models.rifle, calm);
     this.camera.add(this.hands.group, this.rifle.group);
@@ -97,7 +103,7 @@ export class View {
     this.ground = makeGround(this.grass.material.uniforms.reach as { value: number });
     this.scene.add(
       this.clouds.group, this.fireflies.points, this.rain.lines, this.sky.mesh, this.ground, makeCreek(), makeBrook(), makeScenery(), this.woods.group, this.grass.group,
-      this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camp.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
+      this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camp.group, this.papers.group, this.people.wren.group, this.people.stranger.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
     );
     this.setQuality(quality);
     this.resize();
@@ -121,13 +127,16 @@ export class View {
     this.camera.updateProjectionMatrix();
   }
 
-  render(seconds: number, world: World, gaze: Gaze): void {
-    const { hunter, clock, wind } = world;
+  /** Draws what the hunter sees, or one frame of a film. */
+  render(seconds: number, world: World, gaze: Gaze, film?: Frame): void {
+    const { clock, wind } = world;
+    // Everything that follows the hunter follows the camera during a film.
+    const hunter = film ? { x: film.x, z: film.z, speed: 0, moving: false, running: false, crouched: false } : world.hunter;
     const under = underTrees(hunter.x, hunter.z) * (1 - gladeAt(hunter.x, hunter.z));
     this.shade += (under - this.shade) * (1 - Math.exp(-seconds * 1.2));
-    const { rain, cloud, mist } = world.weather;
-    this.daylight.update(clock.hour, this.shade, cloud, rain, mist);
-    this.daylight.lookTowards(gaze.yaw);
+    const { rain, cloud, mist } = film ? { rain: 0, cloud: 0.15, mist: film.mist } : world.weather;
+    this.daylight.update(film?.hour ?? clock.hour, this.shade, cloud, rain, mist);
+    this.daylight.lookTowards(film?.yaw ?? gaze.yaw);
     this.clouds.update(seconds, hunter.x, hunter.z, wind.speed, this.daylight);
     this.fireflies.update(this.calm ? seconds * 0.4 : seconds, hunter, this.daylight.darkness, rain, this.renderer.domElement.height);
     this.wet += (rain - this.wet) * (1 - Math.exp(-seconds * (rain > this.wet ? 0.25 : 0.02)));
@@ -142,11 +151,15 @@ export class View {
     const bob = this.calm || !hunter.moving ? 0 : Math.sin(this.bob) * 0.022 * Math.min(1.6, hunter.speed / 1.8);
     this.camera.position.set(hunter.x, groundAt(hunter.x, hunter.z) + this.eye + bob, hunter.z);
     this.camera.rotation.set(gaze.pitch, gaze.yaw, 0, 'YXZ');
+    if (film) {
+      this.camera.position.y = film.y;
+      this.camera.rotation.set(film.pitch, film.yaw, 0, 'YXZ');
+    }
     const aiming = world.bow.draw > 0.15;
     const scoped = world.mode === 'hunt' && world.weapon === 'rifle' && gaze.closer;
-    const angle = scoped ? scopeView : aiming ? (gaze.closer ? closeAimingView : aimingView) : gaze.closer ? closeView : wideView;
+    const angle = film ? film.lens : scoped ? scopeView : aiming ? (gaze.closer ? closeAimingView : aimingView) : gaze.closer ? closeView : wideView;
     if (Math.abs(this.camera.fov - angle) > 0.05) {
-      this.camera.fov += (angle - this.camera.fov) * (this.calm ? 1 : 1 - Math.exp(-seconds * 12));
+      this.camera.fov += (angle - this.camera.fov) * (this.calm || film ? 1 : 1 - Math.exp(-seconds * 12));
       this.camera.updateProjectionMatrix();
     }
 
@@ -163,11 +176,27 @@ export class View {
     this.lamp.position.copy(this.lamp.target.position).addScaledVector(light.from, 180);
     this.renderer.shadowMap.needsUpdate = this.frame++ % 3 === 0;
 
-    this.grass.update(seconds, hunter, this.eye, wind, light);
+    this.grass.update(seconds, hunter, film ? film.y - groundAt(film.x, film.z) : this.eye, wind, light);
     this.pollen.update(seconds, wind, light, this.renderer.domElement.height);
-    this.herd.update(seconds, world);
+    if (!film) this.herd.update(seconds, world);
+    else {
+      // Only the deer the film asks for, without moving the real one.
+      const { deer } = film.shot;
+      const actor = deer && Object.create(world.deer, Object.fromEntries(Object.entries({ x: deer.x, z: deer.z, heading: deer.heading, facing: deer.heading - 0.9, pose: 'watch', speed: 0, up: 0, life: 'well', size: 1.15 }).map(([k, value]) => [k, { value, writable: true, configurable: true }])));
+      this.herd.update(film.seconds, { animals: actor ? [actor] : [], calls: [] });
+    }
     this.markers.update(world, this.watched ?? world.deer);
-    const hunting = world.mode === 'hunt';
+    const hunting = world.mode === 'hunt' && !film;
+    for (const who of ['wren', 'stranger'] as const) {
+      const { group } = this.people[who];
+      const actor = film?.actor?.who === who ? film.actor : undefined;
+      group.visible = Boolean(actor);
+      if (!actor) continue;
+      group.position.set(actor.x, groundAt(actor.x, actor.z), actor.z);
+      group.rotation.y = actor.heading;
+      this.people[who].update(film!.seconds, actor.speed);
+    }
+    this.papers.update(seconds, world.story, world.mode === 'hunt');
     this.marks.plain.visible = hunting;
     this.marks.update(seconds, world, light);
     this.arrows.update(world.arrows);
@@ -180,7 +209,7 @@ export class View {
     this.rifle.group.visible = hunting && world.weapon === 'rifle' && !gaze.closer;
     this.rifle.update(seconds, world.rifle, hunter.speed, hunter.running);
     this.hands.group.visible = hunting && world.weapon === 'bow' && (aiming || !gaze.closer);
-    this.hands.update(seconds, world.bow, hunter.speed);
+    this.hands.update(seconds, world.bow, hunter.speed, this.camera.aspect);
     this.renderer.render(this.scene, this.camera);
   }
 }

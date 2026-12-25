@@ -3,6 +3,7 @@ import '@fontsource/alegreya/latin-500.css';
 import '@fontsource/alegreya/latin-700.css';
 import '@fontsource/alegreya-sans/latin-500.css';
 import '@fontsource/alegreya-sans/latin-700.css';
+import { opening, watched, type Shot } from './graphics/film';
 import { loadModels } from './graphics/models';
 import { View, type Gaze } from './graphics/view';
 import type { Animal } from './rules/animal';
@@ -12,10 +13,13 @@ import { World } from './rules/world';
 import { tuning } from './settings/tuning';
 import { Sound } from './sound/sound';
 import { Controls } from './ui/controls';
+import { Film } from './ui/film';
 import { FrameRate } from './ui/frameRate';
 import { find, Hud } from './ui/hud';
+import { ValleyMap } from './ui/map';
 import { Menu } from './ui/menu';
 import { Morning } from './ui/morning';
+import { Paper } from './ui/paper';
 import { keep, lastTime } from './ui/storage';
 import { dollars, Result } from './ui/result';
 import { TestPanel } from './ui/testPanel';
@@ -38,6 +42,11 @@ const sound = new Sound();
 const hud = new Hud();
 const result = new Result();
 const morning = new Morning();
+const film = new Film(calm);
+const paper = new Paper();
+const map = new ValleyMap();
+hud.onRead = (sign) => map.note(sign);
+const miniMap = find<HTMLElement>('#miniMap');
 const panel = new TestPanel(() => world);
 const rate = new FrameRate();
 const rateLabel = find('#fps');
@@ -55,7 +64,29 @@ function stop(): void {
   controls.release();
   sound.pause();
   hud.show(false);
+  map.toggle(false);
 }
+
+/** Shows a film, then does what comes next. Sound carries on underneath. */
+function show(shots: readonly Shot[], then: () => void): void {
+  stop();
+  document.exitPointerLock();
+  // Whatever just happened must not sound again and again.
+  world.happenings = [];
+  world.calls = [];
+  sound.start();
+  film.play(shots, then);
+}
+
+/** A new hunt opens with the story. */
+function setOff(): void {
+  if (world.mode !== 'hunt' || world.story.opened) { begin(); return; }
+  show(opening, () => { world.story.opened = true; remember(); begin(); });
+}
+menu.onFilm = () => {
+  if (world.mode !== 'hunt' && hunt) { world = hunt; hudFor(world); }
+  show(opening, begin);
+};
 
 let unsaved = 0;
 function remember(): void {
@@ -88,12 +119,12 @@ menu.onPlay = () => {
   }
   hudFor(world);
   remember();
-  begin();
+  setOff();
 };
 
 let shown: World | undefined;
 function hudFor(w: World): void {
-  if (shown !== w) hud.reset(w.mode);
+  if (shown !== w) { hud.reset(w.mode); map.forget(); }
   shown = w;
 }
 
@@ -120,6 +151,7 @@ let quality = menu.choices.quality;
 const apply = (): void => {
   sound.mute(!menu.choices.sound);
   windArrow.hidden = !menu.choices.arrow;
+  miniMap.hidden = !menu.choices.map;
   if (quality !== menu.choices.quality) view.setQuality(quality = menu.choices.quality);
 };
 menu.onChange = apply;
@@ -137,7 +169,8 @@ panel.onNear = (animal) => {
 };
 controls.onPress = (key) => {
   if (key === 'KeyT') panel.toggle();
-  if (key === 'Escape') pause();
+  if (key === 'KeyM') map.toggle();
+  if (key === 'Escape') { if (map.isOpen) map.toggle(false); else pause(); }
 };
 controls.onReleased = () => { if (controls.active && !panel.isOpen) pause(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && controls.active) pause(); });
@@ -192,6 +225,7 @@ view.renderer.setAnimationLoop((now) => {
     world.tick(seconds, steps, controls.actions(gaze.yaw, gaze.pitch));
     sound.update(seconds, world, gaze.yaw);
     hud.update(seconds, world, controls, gaze.closer ? animalInView() : undefined, view.marks.showing);
+    map.update(seconds, world, gaze.yaw);
     panel.update(seconds);
     if (world.happenings.some((h) => h.what === 'fired')) controls.gaze.pitch = Math.min(1.4, controls.gaze.pitch + tuning.rifle.kick * (gaze.closer ? 0.5 : 1));
     if ((unsaved += seconds) > tuning.save.every) remember();
@@ -200,6 +234,14 @@ view.renderer.setAnimationLoop((now) => {
       document.exitPointerLock();
       remember();
       result.show(world.harvest, world.pack);
+    }
+    if (world.reading) {
+      const page = world.reading;
+      world.reading = undefined;
+      stop();
+      document.exitPointerLock();
+      remember();
+      paper.show(page, world.story.step === 'done' ? () => show(watched, begin) : begin);
     }
     if (world.beaten) {
       stop();
@@ -215,10 +257,12 @@ view.renderer.setAnimationLoop((now) => {
     }
   }
   view.watched = panel.animal;
-  view.render(seconds, world, gaze);
+  const frame = film.update(seconds);
+  if (frame) sound.update(seconds, world, frame.yaw);
+  view.render(seconds, world, gaze, frame);
   if (rate.tick(real)) rateLabel.textContent = `${rate.fps} fps`;
 });
 menu.open();
 
 // Lets automatic browser checks reach inside. Left out of the published game.
-if (import.meta.env.DEV) Object.assign(window, { game: { get world() { return world; }, view, controls, menu, panel, result, remember, sound } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get world() { return world; }, view, controls, menu, panel, result, remember, sound, film, map, paper } });

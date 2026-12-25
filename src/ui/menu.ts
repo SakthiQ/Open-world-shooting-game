@@ -2,12 +2,12 @@ import type { Mode } from '../rules/clock';
 import type { Quality } from '../settings/quality';
 import { find } from './hud';
 
-interface Choices { mode: Mode; quality: Quality; sound: boolean; arrow: boolean }
+interface Choices { mode: Mode; quality: Quality; sound: boolean; arrow: boolean; map: boolean }
 
 const key = 'wilderness-trail-settings';
 
 function load(): Choices {
-  const usual: Choices = { mode: 'hunt', quality: 'medium', sound: true, arrow: true };
+  const usual: Choices = { mode: 'hunt', quality: 'medium', sound: true, arrow: true, map: true };
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Partial<Choices>;
     if (saved.quality && !['low', 'medium', 'high'].includes(saved.quality)) delete saved.quality;
@@ -23,6 +23,8 @@ export class Menu {
   onChange: () => void = () => {};
   /** Erases the hunt and begins another. */
   onFresh: () => void = () => {};
+  /** Plays the opening once more. */
+  onFilm: () => void = () => {};
   /** Where the hunt stands, for coming back to it. */
   standing: () => string = () => '';
   private readonly dialog = find<HTMLDialogElement>('#menu');
@@ -34,6 +36,8 @@ export class Menu {
   constructor() {
     const sound = find<HTMLInputElement>('#soundOn');
     const arrow = find<HTMLInputElement>('#arrowOn');
+    const map = find<HTMLInputElement>('#mapOn');
+    map.checked = this.choices.map;
     const quality = [...document.querySelectorAll<HTMLInputElement>('input[name=quality]')];
     sound.checked = this.choices.sound;
     arrow.checked = this.choices.arrow;
@@ -43,6 +47,7 @@ export class Menu {
     this.dialog.addEventListener('change', () => {
       this.choices.sound = sound.checked;
       this.choices.arrow = arrow.checked;
+      this.choices.map = map.checked;
       this.choices.quality = (quality.find((q) => q.checked)?.value ?? 'medium') as Quality;
       this.choices.mode = (mode.find((m) => m.checked)?.value ?? 'hunt') as Mode;
       this.describe();
@@ -50,6 +55,7 @@ export class Menu {
       this.onChange();
     });
     this.play.addEventListener('click', () => this.close());
+    find('#again-film').addEventListener('click', () => { this.going.add('hunt'); this.dialog.close(); this.onFilm(); });
     find('#fresh').addEventListener('click', () => { this.ask(true); find<HTMLElement>('#freshNo').focus(); });
     find('#freshNo').addEventListener('click', () => { this.ask(false); this.play.focus(); });
     find('#freshYes').addEventListener('click', () => { this.note(''); this.onFresh(); this.close(); });
@@ -75,7 +81,7 @@ export class Menu {
   private ask(on: boolean): void {
     const hunting = this.choices.mode === 'hunt' && this.going.has('hunt');
     find<HTMLElement>('#sure').hidden = !on;
-    find<HTMLElement>('#fresh').hidden = on || !hunting;
+    find<HTMLElement>('#fresh').hidden = find<HTMLElement>('#again-film').hidden = on || !hunting;
   }
 
   open(): void {
@@ -90,12 +96,12 @@ export class Menu {
     const { mode } = this.choices;
     const paused = this.going.has(mode);
     this.goal.textContent = paused ? mode === 'hunt' ? this.standing() : 'Paused. The deer is waiting where you left it.'
-      : mode === 'hunt' ? 'Track an animal, get close, and make one clean shot. Give skunks and bears plenty of room.'
-        : 'Get within 10 metres of the deer without scaring it. You have no weapon, only patience.';
+      : mode === 'hunt' ? 'October 1908. Your brother Tom vanished in this valley. Find his trail, and hunt to stay alive.'
+        : 'A small test with no story and no bow. Get within 10 metres of the deer without scaring it.';
     find('#advice').textContent = mode === 'hunt'
       ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres for a deer and 12 for anything small. Aim just behind the front leg. Carry pelts back to camp and sleep to sell them. A trader stops there each morning.'
       : 'It can see, hear and smell you. Crouch in the tall grass, move slowly, and keep the wind in your face.';
-    this.play.textContent = paused ? (mode === 'hunt' ? 'Keep hunting' : 'Keep stalking') : 'Enter the meadow';
+    this.play.textContent = paused ? (mode === 'hunt' ? 'Keep hunting' : 'Keep stalking') : mode === 'hunt' ? 'Begin' : 'Enter the meadow';
     this.ask(false);
     for (const part of document.querySelectorAll<HTMLElement>('[data-hunt]')) part.hidden = mode !== 'hunt';
   }
