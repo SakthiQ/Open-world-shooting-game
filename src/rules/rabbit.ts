@@ -1,5 +1,6 @@
 import { tuning } from '../settings/tuning';
-import { Animal, type Surroundings } from './animal';
+import type { Surroundings } from './animal';
+import { Hopper } from './hopper';
 import { directionTo, distance, mix, radians, turn, type Point } from './maths';
 import { isTallGrass, type Warren } from './meadow';
 import { species } from './species';
@@ -11,19 +12,15 @@ type Place = keyof Warren;
 export const placeAt = (hour: number): Place => (hour >= 9.5 && hour < 15.5 ? 'form' : hour >= 15.5 && hour < 21 ? 'patch' : 'lawn');
 
 /** Small and harmless. It freezes when it notices you, then zigzags into tall grass. */
-export class Rabbit extends Animal {
+export class Rabbit extends Hopper {
   place: Place = 'lawn';
 
-  private nibbleLeft = 0;
-  private hopTo: Point | undefined;
   private side = 1;
   private swerveLeft = 0;
 
   constructor(readonly home: Warren, random: () => number) {
-    super(species.rabbit, home.lawn.x, home.lawn.z, random, mix(...ways.sizes, random()));
+    super(species.rabbit, home.lawn, random, ways);
   }
-
-  protected override distracted(): void { this.hopTo = undefined; }
 
   protected beCalm(seconds: number, around: Surroundings): void {
     this.place = placeAt(around.hour);
@@ -35,27 +32,8 @@ export class Rabbit extends Animal {
       this.speed = 0;
       return;
     }
-    if (away > ways.feedsWithin + 1) { this.hopTo = undefined; this.walk(at, seconds); return; }
+    if (away > ways.feedsWithin + 1) { this.distracted(); this.walk(at, seconds); return; }
     this.feed(at, seconds);
-  }
-
-  /** One short hop, then a nibble, over and over. */
-  private feed(at: Point, seconds: number): void {
-    this.pose = 'graze';
-    this.look(this.heading, seconds, 4);
-    if (this.hopTo) {
-      this.moveTo(this.hopTo, ways.grazeSpeed, seconds, 7);
-      if (distance(this, this.hopTo) > 0.04) return;
-      this.hopTo = undefined;
-      this.nibbleLeft = mix(...ways.nibbleSeconds, this.random());
-    }
-    this.speed = 0;
-    this.nibbleLeft -= seconds;
-    if (this.nibbleLeft > 0) return;
-    // It turns a little each time, and back towards the middle when it strays.
-    const strayed = distance(this, at) > ways.feedsWithin - 1;
-    const way = strayed ? directionTo(this, at) + (this.random() - 0.5) : this.heading + (this.random() - 0.5) * 2.4;
-    this.hopTo = { x: this.x + Math.sin(way) * ways.hop, z: this.z + Math.cos(way) * ways.hop };
   }
 
   /** Thumps once, then presses itself flat and does not move at all. */

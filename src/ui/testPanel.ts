@@ -4,6 +4,7 @@ import { spots } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
 import { Deer } from '../rules/deer';
 import { Rabbit } from '../rules/rabbit';
+import { Squirrel } from '../rules/squirrel';
 import { species, type Kind } from '../rules/species';
 import type { World } from '../rules/world';
 import { find } from './hud';
@@ -110,6 +111,7 @@ export class TestPanel {
     set('mood', animal.mood === 'fleeing' ? `fleeing, ${Math.max(0, animal.hideLeft).toFixed(0)} s left` : `${animal.mood}, ${animal.pose}`);
     set('goal', animal instanceof Deer && animal.goal ? `${animal.goal.name} (${animal.need})` : 'nowhere yet');
     if (animal instanceof Rabbit) set('goal', { lawn: 'its lawn', patch: 'its other lawn', form: 'tall grass, to rest' }[animal.place]);
+    if (animal instanceof Squirrel) set('goal', animal.up > 0 ? `up its tree, ${animal.up.toFixed(1)} m` : animal.foraging ? 'under its tree' : 'its tree');
     set('away', `${distance(animal, hunter).toFixed(0)} m`);
     set('sight', `+${animal.feels.sight.toFixed(1)} a second`);
     set('sound', `+${animal.feels.sound.toFixed(0)} a second`);

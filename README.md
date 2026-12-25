@@ -12,7 +12,7 @@ A slow, first-person hunting game for the browser, set in a remote valley in 190
 | 0. Setup | An empty scene, online at a link | Done |
 | 1. Stalk test | Sneaking up on one deer that remembers you | Built, play test still to run |
 | 2. One full hunt | Tracking, bow, blood trail and pelt price | Ready to play test |
-| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit ready to play test |
+| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit and squirrel ready to play test |
 | 4. Living valley | Two regions of free hunting. **First public release** | |
 | 5. Making things | Weapon building, home and wagon | |
 | 6. Story | Town, people, four chapters, three endings | |
@@ -52,7 +52,7 @@ Then open the address it prints. `npm test` checks the rules, and `npm run build
 
 | Folder | What is in it |
 | --- | --- |
-| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts` and `rabbit.ts` hold what is special to each |
+| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts`, `rabbit.ts` and `squirrel.ts` hold what is special to each |
 | `src/graphics` | Everything drawn in 3D |
 | `src/settings` | `tuning.ts`, the one file with every number to adjust |
 | `src/sound` | Sound |

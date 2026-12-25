@@ -76,6 +76,10 @@ export class Hud {
     if (away > 30) this.close = false;
     if (world.happenings.some((h) => h.what === 'lost')) this.toast('Fifteen minutes have passed. It counts as lost.');
 
+    for (const { what, to } of world.happenings) {
+      if (what === 'warned' && to && distance(hunter, to) < 100) this.toast(`The ${to.species.short.toLowerCase()} is warning the others`);
+    }
+
     this.toastLeft -= seconds;
     if (this.toastLeft <= 0) this.parts.toast.classList.remove('on');
 
@@ -128,7 +132,7 @@ export class Hud {
     set(this.parts.promptText, beside ? 'Hold to take the pelt' : 'Pick up the arrow');
 
     set(this.parts.next, beside ? '' : !world.quarry
-      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Deer drink at the creek. Rabbits feed on short grass. Hold F to search for tracks.'
+      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, patches of short grass, and old bare pines. Hold F to search for tracks.'
       : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');
   }
 

@@ -469,6 +469,84 @@ def build_rabbit():
     rig([body, *extras], RABBIT_BONES, "rabbit")
 
 
+# --- The squirrel -------------------------------------------------------------
+
+S_NECK = np.array([0, 0.1, 0.08])
+S_HEAD = S_NECK + 0.055 * np.array([0, math.cos(0.7), math.sin(0.7)])
+SQUIRREL_BONES = {
+    "body": ((0, 0.065, -0.055), None), "head": (S_NECK, "body"),
+    "tail": ((0, 0.075, -0.1), "body"), "brush": ((0, 0.135, -0.16), "tail"),
+}
+for side, name in ((1, "L"), (-1, "R")):
+    SQUIRREL_BONES[f"front{name}"] = ((side * 0.026, 0.07, 0.055), "body")
+    SQUIRREL_BONES[f"back{name}"] = ((side * 0.032, 0.065, -0.055), "body")
+
+
+def squirrel_parts():
+    parts = [
+        Part((0, 0.08, 0.055), 0.042, (0, 0.083, -0.03), 0.047, "body", 0.88, 0.03),
+        Part((0, 0.083, -0.03), 0.049, (0, 0.074, -0.085), 0.036, "body", 0.9, 0.03),
+        Part((0, 0.09, 0.06), 0.034, S_HEAD - [0, 0.008, 0.008], 0.028, "head", 0.9, 0.022),
+        Part(S_HEAD, 0.031, S_HEAD + [0, -0.008, 0.032], 0.018, "head", 0.9, 0.015),
+        Part((0, 0.075, -0.1), 0.02, (0, 0.13, -0.155), 0.036, "tail", 0.8, 0.02),
+        Part((0, 0.13, -0.155), 0.038, (0, 0.215, -0.14), 0.044, "brush", 0.75, 0.025),
+        Part((0, 0.215, -0.14), 0.043, (0, 0.255, -0.185), 0.022, "brush", 0.75, 0.02),
+    ]
+    for x, name in ((1, "L"), (-1, "R")):
+        parts += [
+            Part((x * 0.024, 0.066, 0.056), 0.019, (x * 0.028, 0.022, 0.072), 0.0105, f"front{name}", 0.95, 0.01),
+            Part((x * 0.028, 0.014, 0.072), 0.0105, (x * 0.03, 0.01, 0.094), 0.009, f"front{name}", 1, 0.006),
+            Part((x * 0.03, 0.062, -0.055), 0.038, (x * 0.038, 0.032, -0.022), 0.02, f"back{name}", 0.75, 0.015),
+            Part((x * 0.038, 0.014, -0.055), 0.0125, (x * 0.04, 0.01, 0.012), 0.0105, f"back{name}", 1, 0.008),
+        ]
+    return parts
+
+
+def squirrel_coat(p):
+    russet, back, cream = linear("#a35a2c"), linear("#7d4526"), linear("#efe2c8")
+    tail, tip, dark = linear("#a8602f"), linear("#e0ae74"), linear("#1f1713")
+    colours = np.tile(russet, (len(p), 1))
+
+    def blend(to, amount):
+        nonlocal colours
+        a = np.clip(amount, 0, 1)[:, None]
+        colours = colours * (1 - a) + to * a
+
+    x, y, z = p.T
+    blend(back, (y - 0.105) / 0.02 * (z > -0.1) * (z < 0.06) * 0.8)
+    blend(cream, np.where((z > -0.08) & (z < 0.09) & (np.abs(x) < 0.03), (0.062 - y) / 0.012, 0))
+    blend(cream, np.where((z > 0.09) & (y < S_HEAD[1] - 0.008) & (y > 0.07), 0.9, 0))
+    behind = (z < -0.115) & (y > 0.08)
+    blend(tail, np.where(behind, 1, 0))
+    blend(tip, np.where(behind, (y - 0.2) / 0.05, 0))
+    blend(dark, np.where(z > S_HEAD[2] + 0.044, 0.9, 0))
+    return colours
+
+
+def build_squirrel():
+    fresh_scene()
+    parts = squirrel_parts()
+    body = make("coat", *sculpt(parts, 0.0045))
+    simplify(body, 860)
+    p = points(body)
+    paint(body, squirrel_coat(p))
+    bones, pull = soft_weights(p, parts, 0.005)
+    for b, name in enumerate(bones):
+        group = body.vertex_groups.new(name=name)
+        for i in np.nonzero(pull[:, b] > 0.04)[0]:
+            group.add([int(i)], float(pull[i, b]), "REPLACE")
+    extras = []
+    for side in (1, -1):
+        ear = ball(f"ear{side}", S_HEAD + [side * 0.018, 0.034, -0.008], (0.008, 0.017, 0.006))
+        flat(ear, "#7d4526")
+        eye = ball(f"eye{side}", S_HEAD + [side * 0.024, 0.007, 0.014], (0.005, 0.0085, 0.0085))
+        flat(eye, "#120d0a")
+        for thing in (ear, eye):
+            follow(thing, "head")
+            extras.append(thing)
+    rig([body, *extras], SQUIRREL_BONES, "squirrel")
+
+
 # --- The bow, an arrow and gloved hands ----------------------------------------
 # Here z points back towards the archer, as it does for the game's camera.
 
@@ -556,6 +634,6 @@ def build_hunter():
 
 
 if __name__ == "__main__":
-    builders = {"deer": build_deer, "rabbit": build_rabbit, "hunter": build_hunter}
+    builders = {"deer": build_deer, "rabbit": build_rabbit, "squirrel": build_squirrel, "hunter": build_hunter}
     for model in sys.argv[1:] or builders:
         builders[model]()

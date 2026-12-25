@@ -76,12 +76,27 @@ export function grassAt(x: number, z: number): number {
   let height = 0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5));
   const lawn = lawnAt(x, z);
   if (lawn > 0) height = mix(height, Math.min(height, tuning.meadow.lawnGrass), lawn);
+  const needles = needlesAt(x, z);
+  if (needles > 0) height = mix(height, Math.min(height, tuning.meadow.needleGrass), needles);
   return height * smoothstep(2.2, 3.6, creek);
 }
+
+/** The trees squirrels live in: old pines with long bare trunks. */
+export interface Tree extends Point { height: number }
+/** How thick an old pine is at a height, in metres from its middle to the bark. */
+export const trunkAt = (tree: Tree, up: number): number => mix(0.35, 0.2, Math.min(1, up / (tree.height * 0.75)));
 
 export const isTallGrass = (x: number, z: number): boolean => grassAt(x, z) >= tuning.meadow.tallGrass;
 
 export const blockers: readonly Blocker[] = makeBlockers();
+
+/** Picked from the lone trees, to be well apart and clear of where the deer feeds. */
+export const oldPines: readonly Tree[] = [2, 6, 10, 13, 14].map((i) => blockers.filter((b) => b.kind === 'tree')[i]!);
+/** How thickly fallen needles cover the ground, from 0 to 1. */
+export function needlesAt(x: number, z: number): number {
+  const { needleRadius } = tuning.meadow;
+  return Math.max(...oldPines.map((t) => 1 - smoothstep(needleRadius - 1, needleRadius + 2, distance({ x, z }, t))));
+}
 
 function makeBlockers(): Blocker[] {
   const random = randomFrom(1908);

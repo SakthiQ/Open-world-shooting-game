@@ -12,7 +12,7 @@ import type { Daylight } from './daylight';
 
 const most = 700;
 const seenFrom = 40;
-const shapes = { hop: -1, print: 0, blood: 1, dropping: 2, arrow: 3 };
+const shapes = { bound: -2, hop: -1, hoof: 0, blood: 1, dropping: 2, arrow: 3 };
 
 const blood: Record<Organ, { colour: Color; size: number }> = {
   heart: { colour: new Color('#6e0808'), size: 0.3 },
@@ -75,6 +75,11 @@ const fragment = /* glsl */ `
     float front = max(paw(p, vec2(0.05, -0.2), vec2(0.06, 0.08)), paw(p, vec2(-0.04, -0.38), vec2(0.06, 0.08)));
     return max(back, front);
   }
+  /** A squirrel's: big back feet spread in front, small front feet side by side behind. */
+  float bound(vec2 p) {
+    p.x = abs(p.x);
+    return max(paw(p, vec2(0.2, 0.17), vec2(0.08, 0.17)), paw(p, vec2(0.09, -0.22), vec2(0.06, 0.08)));
+  }
   float blot(vec2 p, float seed) {
     float a = atan(p.y, p.x);
     float edge = 0.3 + 0.07 * sin(a * 3.0 + seed * 20.0) + 0.05 * sin(a * 7.0 + seed * 50.0);
@@ -92,7 +97,7 @@ const fragment = /* glsl */ `
     return all;
   }
   void main() {
-    float shape = vMark.x < -0.5 ? hop(vUv) : vMark.x < 0.5 ? max(toe(vUv, 1.0), toe(vUv, -1.0))
+    float shape = vMark.x < -1.5 ? bound(vUv) : vMark.x < -0.5 ? hop(vUv) : vMark.x < 0.5 ? max(toe(vUv, 1.0), toe(vUv, -1.0))
       : vMark.x < 1.5 ? blot(vUv, vMark.z)
       : vMark.x < 2.5 ? pellets(vUv)
       : smoothstep(0.5, 0.42, length(vUv)) * smoothstep(0.32, 0.42, length(vUv));
@@ -176,7 +181,7 @@ export class Marks {
       const grass = grassAt(s.x, s.z);
       if (s.kind === 'print') {
         this.place(n, s.x, s.z, s.heading, species[s.by ?? 'deer'].ways.tracks.length * s.size * (s.running ? 1.15 : 1), 0.02);
-        this.paint(n++, species[s.by ?? 'deer'].together ? 'hop' : 'print', s.mud ? left : left * 0.7, pressed, this.colour.copy(oldGlow).lerp(freshGlow, left ** 3));
+        this.paint(n++, species[s.by ?? 'deer'].mark, s.mud ? left : left * 0.7, pressed, this.colour.copy(oldGlow).lerp(freshGlow, left ** 3));
       } else if (s.kind === 'dropping') {
         this.place(n, s.x, s.z, s.heading, species[s.by ?? 'deer'].ways.tracks.droppingSize, 0.03);
         this.paint(n++, 'dropping', left, pellet, this.colour.copy(oldGlow).lerp(freshGlow, left ** 3));

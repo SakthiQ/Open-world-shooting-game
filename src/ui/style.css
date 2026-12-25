@@ -207,7 +207,7 @@ kbd {
 .meter { position: relative; height: 10px; margin: var(--s3) 0 var(--s4); border-radius: 5px; background: #12160fb3; overflow: hidden; }
 .meter i { position: absolute; inset: 0 auto 0 0; width: 100%; background: var(--accent); transform-origin: left; }
 .meter b { position: absolute; top: 0; bottom: 0; width: 2px; background: #f4eedd80; }
-.who { grid-template-columns: repeat(2, 1fr); margin-top: var(--s2); }
+.who { grid-template-columns: repeat(3, 1fr); margin-top: var(--s2); }
 .who button { min-height: 32px; border: 0; border-radius: calc(var(--r-control) - 1px - var(--pad)); background: none; color: var(--text-quiet); font: 500 15px/1.2 var(--sans); cursor: pointer; }
 .who button:hover { color: var(--text); }
 .who button[aria-pressed=true] { background: var(--surface-raised); color: var(--text); font-weight: 700; }

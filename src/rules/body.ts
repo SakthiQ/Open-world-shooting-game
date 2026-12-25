@@ -98,12 +98,48 @@ export const rabbitAnatomy: Anatomy = {
   box: v(0.2, 0.5, 0.45),
 };
 
+/** A squirrel, a little generous like the rabbit. Its tail is only fur, so arrows pass through it. */
+export const squirrelAnatomy: Anatomy = {
+  stance: {
+    walk: { low: 0, neck: 0.9 },
+    graze: { low: -0.02, neck: 0.8 },
+    drink: { low: 0, neck: 1.7 },
+    rest: { low: 0.015, neck: 1.1 },
+    watch: { low: -0.03, neck: 0.4 },
+    check: { low: 0, neck: 0.6 },
+    stamp: { low: 0, neck: 0.15 },
+    run: { low: 0, neck: 1.1 },
+    hide: { low: 0.02, neck: 1.2 },
+    down: { low: 0.03, neck: 1.4 },
+    dead: { low: 0.035, neck: 1.2 },
+  },
+  shapes: (neck) => {
+    const base = v(0, 0.1, 0.08);
+    const head = v(0, base.y + Math.cos(neck) * 0.055, base.z + Math.sin(neck) * 0.055);
+    return [
+      { organ: 'heart', from: v(0, 0.07, 0.06), to: v(0, 0.07, 0.04), radius: 0.026, narrow: 1 },
+      { organ: 'lungs', from: v(0, 0.08, 0.06), to: v(0, 0.085, 0), radius: 0.037, narrow: 1 },
+      { organ: 'spine', from: v(0, 0.135, 0.04), to: v(0, 0.135, -0.08), radius: 0.011, narrow: 1 },
+      { organ: 'spine', from: head, to: v(0, head.y, head.z + 0.015), radius: 0.028, narrow: 1 },
+      { organ: 'liver', from: v(0, 0.075, -0.025), to: v(0, 0.075, -0.045), radius: 0.033, narrow: 1 },
+      { organ: 'muscle', from: v(0, 0.08, 0.07), to: v(0, 0.08, -0.08), radius: 0.075, narrow: 0.95 },
+      { organ: 'muscle', from: base, to: v(0, head.y - 0.005, head.z + 0.03), radius: 0.042, narrow: 1 },
+    ];
+  },
+  chest: 0.08,
+  box: v(0.15, 0.3, 0.25),
+};
+
 /** Most serious first. An arrow that passes through several counts as the worst of them. */
 const worst: readonly Organ[] = ['heart', 'lungs', 'spine', 'liver', 'muscle'];
 export const worseOf = (a: Organ, b: Organ): Organ => (worst.indexOf(a) <= worst.indexOf(b) ? a : b);
 
 /** Something to hit. It has a deer's body unless it says otherwise. */
-export interface Target extends Point { heading: number; pose: Pose; size: number; species?: { anatomy: Anatomy } }
+export interface Target extends Point {
+  heading: number; pose: Pose; size: number; species?: { anatomy: Anatomy };
+  /** Set while it holds on to a trunk: it faces the bark, with its nose up or down. */
+  cling?: 'up' | 'down' | undefined;
+}
 
 /** Shortest distance from a point to a line between two others. */
 function gap(p: Vec, a: Vec, b: Vec, narrow: number): number {
@@ -127,6 +163,12 @@ export function pierce(target: Target, from: Vec, way: Vec, length: number): { o
   const inside = (d: number): Vec => {
     const dx = from.x + way.x * d - target.x;
     const dz = from.z + way.z * d - target.z;
+    if (target.cling) {
+      // On a trunk its back points away from the tree, and its nose points up or down.
+      const nose = target.cling === 'up' ? 1 : -1;
+      const out = -(dx * sin + dz * cos);
+      return v(((dx * cos - dz * sin) * nose) / target.size, out / target.size + low, ((from.y + way.y * d) * nose) / target.size);
+    }
     return v((dx * cos - dz * sin) / target.size, (from.y + way.y * d) / target.size + low, (dx * sin + dz * cos) / target.size);
   };
   let organ: Organ | undefined;

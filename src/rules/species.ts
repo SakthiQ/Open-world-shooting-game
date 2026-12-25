@@ -1,8 +1,8 @@
 import { tuning } from '../settings/tuning';
-import { deerAnatomy, rabbitAnatomy, type Anatomy } from './body';
+import { deerAnatomy, rabbitAnatomy, squirrelAnatomy, type Anatomy } from './body';
 
 /** Every kind of animal in the valley. A new one starts with its name here. */
-export type Kind = 'deer' | 'rabbit';
+export type Kind = 'deer' | 'rabbit' | 'squirrel';
 
 /** The numbers every kind of animal needs. They live in tuning.ts. */
 export interface Ways {
@@ -32,7 +32,8 @@ export interface Species {
   gait: string;
   /** Small enough to carry off whole, so nothing is left lying there. */
   pocket: boolean;
-  /** Leaves one mark for all four feet, instead of one for each. */
+  /** The shape its feet leave, and whether one mark stands for all four of them. */
+  mark: 'hoof' | 'hop' | 'bound';
   together: boolean;
   /** What a print says about the animal that left it. */
   weight: (size: number) => string;
@@ -41,12 +42,17 @@ export interface Species {
 export const species: Record<Kind, Species> = {
   deer: {
     kind: 'deer', name: 'Whitetail deer', short: 'Deer', ways: tuning.deer, anatomy: deerAnatomy,
-    gait: 'Walking', pocket: false, together: false,
+    gait: 'Walking', pocket: false, mark: 'hoof', together: false,
     weight: (size) => (size > 1.12 ? 'Deep, a heavy buck' : size > 0.98 ? 'A good-sized buck' : 'Shallow, a light buck'),
   },
   rabbit: {
     kind: 'rabbit', name: 'Rabbit', short: 'Rabbit', ways: tuning.rabbit, anatomy: rabbitAnatomy,
-    gait: 'Hopping', pocket: true, together: true,
+    gait: 'Hopping', pocket: true, mark: 'hop', together: true,
     weight: (size) => (size > 1.06 ? 'A big rabbit' : size > 0.95 ? 'A rabbit' : 'A small rabbit'),
+  },
+  squirrel: {
+    kind: 'squirrel', name: 'Squirrel', short: 'Squirrel', ways: tuning.squirrel, anatomy: squirrelAnatomy,
+    gait: 'Bounding', pocket: true, mark: 'bound', together: true,
+    weight: (size) => (size > 1.06 ? 'A big squirrel' : size > 0.96 ? 'A squirrel' : 'A small squirrel'),
   },
 };

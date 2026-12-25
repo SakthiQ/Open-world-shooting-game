@@ -7,10 +7,11 @@ import { Deer } from './deer';
 import { Focus } from './focus';
 import { Hunter, type Steps } from './hunter';
 import { distance, mix, randomFrom } from './maths';
-import { groundAt, spots, warrens } from './meadow';
+import { groundAt, oldPines, spots, warrens } from './meadow';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
 import { Rabbit } from './rabbit';
 import { Signs } from './signs';
+import { Squirrel } from './squirrel';
 import { Wind } from './wind';
 
 const step = 1 / 60;
@@ -28,7 +29,7 @@ export interface Actions {
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned';
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
@@ -62,7 +63,11 @@ export class World {
     this.deer = new Deer(home.x, home.z, this.random, mode === 'hunt' ? mix(...tuning.deer.sizes, this.random()) : 1);
     this.animals.push(this.deer);
     // Everything but the deer has its own luck, so adding one never changes the others.
-    if (mode === 'hunt') warrens.forEach((home, i) => this.animals.push(new Rabbit(home, randomFrom(seed * 7919 + i + 1))));
+    if (mode === 'hunt') {
+      const luck = (i: number): (() => number) => randomFrom(seed * 7919 + i);
+      warrens.forEach((home, i) => this.animals.push(new Rabbit(home, luck(i + 1))));
+      oldPines.forEach((home, i) => this.animals.push(new Squirrel(home, luck(i + 11))));
+    }
     this.clock = new Clock(mode, mode === 'hunt' ? tuning.clock.startHour - 24 : undefined);
     // The animals have already lived a day here, so there are tracks to find.
     if (mode === 'hunt') while (this.clock.total < tuning.clock.startHour) this.advance(1 / 10, false);
@@ -95,7 +100,14 @@ export class World {
       animal.tick(seconds, noticed ? this.hunter : undefined, around);
       if (this.mode === 'hunt') this.signs.tick(seconds / this.clock.hourSeconds, this.clock.total, animal, animal.random);
       if (life !== 'dead' && animal.life === 'dead') this.onDeath(animal);
+      if (animal.sounds.includes('scold')) this.warnOthers(animal);
     }
+  }
+
+  /** Every other kind of animal in earshot looks up. */
+  private warnOthers(from: Animal): void {
+    const heard = this.animals.filter((a) => a.species !== from.species && distance(a, from) < tuning.squirrel.warnsWithin);
+    if (heard.filter((a) => a.warn(from)).length > 0) this.happenings.push({ what: 'warned', to: from });
   }
 
   private onDeath(animal: Animal): void {
@@ -174,7 +186,7 @@ export class World {
       if (animal.life === 'dead' || distance(to, animal) >= tuning.bow.checkWithin) continue;
       const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
       const way = { x: (to.x - from.x) / length, y: (to.y - from.y) / length, z: (to.z - from.z) / length };
-      const hit = pierce(animal, { ...from, y: from.y - groundAt(animal.x, animal.z) }, way, length);
+      const hit = pierce(animal, { ...from, y: from.y - groundAt(animal.x, animal.z) - animal.up }, way, length);
       if (hit && (!first || hit.at < first.at)) first = { animal, ...hit };
     }
     return first;

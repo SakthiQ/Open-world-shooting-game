@@ -263,6 +263,22 @@ Four rabbits live in the meadow. Each has two lawns, where it nibbles the grass 
 | Survives a muscle hit | 3 times in 10 | 4 times in 5 |
 | Size | × 0.9 to 1.2 | × 0.9 to 1.2 |
 
+### How the squirrel behaves
+
+Five squirrels live in the meadow, each in its own old pine with a bare trunk and brown needles underneath. By day it forages under the tree in short hops, and goes up for a rest now and then. It sleeps in the tree at night, and never remembers you.
+
+Scared, it runs up the trunk, comes round to your side and scolds you. Every other kind of animal within 60 m hears it and looks up, but does not run. If you come within 6 m, or an arrow lands close by, it climbs out of sight. A hit on the trunk drops it to the ground, unless it survives a muscle hit.
+
+| Item | Squirrel |
+| --- | --- |
+| Sees you from, smells you from | 35% and 30% of the usual distance |
+| Running and climbing speed | 7 m/s and 3.4 m/s |
+| Scolds from | 2.7 m up, every 1.7 seconds for 25 seconds |
+| Comes down after | 0.4 game hours, or 12 seconds after it last noticed you if that is later |
+| Runs and lives after a wound | A fifth as far and as long as a deer |
+| Survives a muscle hit | 1 time in 4 |
+| Size | × 0.9 to 1.1 |
+
 After taking a pelt you can keep hunting the same day, or sleep until dawn.
 
 ### Species values

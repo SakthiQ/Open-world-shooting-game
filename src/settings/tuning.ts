@@ -11,6 +11,9 @@ export const tuning = {
     /** Rabbits keep the grass this short where they feed, out to this many metres. */
     lawnGrass: 0.14,
     lawnRadius: 5,
+    /** Dropped needles keep the grass down under a squirrel's pine, out to this many metres. */
+    needleRadius: 6,
+    needleGrass: 0.1,
   },
 
   clock: {
@@ -141,6 +144,53 @@ export const tuning = {
     swerveSeconds: [0.3, 0.65],
     /** How far away it looks for tall grass to hide in. */
     coverFrom: [14, 45],
+  },
+
+  squirrel: {
+    notices: { sight: 0.35, sound: 1, scent: 0.3 },
+    frail: { run: 0.2, time: 0.2, survives: 0.25 },
+    tellWithin: 45,
+    eye: 0.15,
+    girth: 0.1,
+    middle: 0.1,
+    top: 0.2,
+    peltBase: 0.3,
+    sizes: [0.9, 1.14],
+    tracks: {
+      /** One mark is a whole bound: two big back feet ahead of two small front feet, side by side. */
+      stride: 0.5,
+      shuffle: 1.3,
+      bound: 0.9,
+      length: 0.2,
+      apart: 0,
+      droppingHours: 1.2,
+      droppingBehind: 0.1,
+      droppingSize: 0.1,
+    },
+    walkSpeed: 1.6,
+    grazeSpeed: 0.75,
+    fleeSpeed: 7,
+    curiousAt: 30,
+    alarmedAt: 60,
+    fleeAt: 85,
+    hideHours: 0.4,
+    afterHiding: 40,
+    hop: 0.3,
+    nibbleSeconds: [1.5, 5],
+    feedsWithin: 5.5,
+    /** Seconds spent on the ground, then up in the tree, over and over through the day. */
+    forageSeconds: [70, 160],
+    restSeconds: [15, 40],
+    climbSpeed: 3.4,
+    /** How high it scolds from, and what share of the tree's height it hides at. */
+    scoldHeight: 2.7,
+    nestHeight: 0.55,
+    /** How long it scolds, and how often. Animals this close hear it and look up. */
+    scoldSeconds: 25,
+    scoldEvery: 1.7,
+    warnsWithin: 60,
+    /** Nearer than this, it stops scolding and climbs out of sight. */
+    tooClose: 6,
   },
 
   hurt: {

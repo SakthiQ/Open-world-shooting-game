@@ -3,9 +3,11 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Kind } from '../rules/species';
 import deerFile from '../models/deer.glb?url';
 import rabbitFile from '../models/rabbit.glb?url';
+import squirrelFile from '../models/squirrel.glb?url';
 import hunterFile from '../models/hunter.glb?url';
 
 export type Models = Record<Kind | 'hunter', Group>;
+const files: Record<keyof Models, string> = { deer: deerFile, rabbit: rabbitFile, squirrel: squirrelFile, hunter: hunterFile };
 
 async function bytes(file: string): Promise<ArrayBuffer> {
   if (!file.startsWith('data:')) {
@@ -21,9 +23,9 @@ async function bytes(file: string): Promise<ArrayBuffer> {
 export async function loadModels(): Promise<Models> {
   const loader = new GLTFLoader();
   const load = async (file: string): Promise<Group> => (await loader.parseAsync(await bytes(file), '')).scene;
-  const [deer, rabbit, hunter] = await Promise.all([load(deerFile), load(rabbitFile), load(hunterFile)]);
+  const loaded = await Promise.all(Object.entries(files).map(async ([name, file]) => [name, await load(file)] as const));
   // The painted colours, shaded flat to match the rest of the valley.
   const paint = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  for (const model of [deer, rabbit, hunter]) model.traverse((part) => { if (part instanceof Mesh) part.material = paint; });
-  return { deer, rabbit, hunter };
+  for (const [, model] of loaded) model.traverse((part) => { if (part instanceof Mesh) part.material = paint; });
+  return Object.fromEntries(loaded) as Models;
 }

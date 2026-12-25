@@ -9,7 +9,7 @@ import type { Species } from './species';
 export type Mood = 'calm' | 'curious' | 'alarmed' | 'fleeing';
 /** Down means it cannot rise, but still needs a finishing shot. */
 export type Life = 'well' | 'hurt' | 'down' | 'dead';
-export type AnimalSound = 'snort' | 'stamp' | 'thump';
+export type AnimalSound = 'snort' | 'stamp' | 'thump' | 'scold';
 
 export interface Surroundings { hour: number; night: boolean; wind: Air; hourSeconds: number }
 
@@ -35,6 +35,10 @@ export abstract class Animal {
   attention: Point = { x: 0, z: 0 };
   hideLeft = 0;
   life: Life = 'well';
+  /** Metres above the ground, for animals that climb. */
+  up = 0;
+  /** Which way its nose points while it holds on to a trunk. */
+  cling: 'up' | 'down' | undefined;
   /** Every arrow that hit, in order, without the finishing shot. */
   readonly hits: Organ[] = [];
   /** What it is bleeding from. */
@@ -49,7 +53,7 @@ export abstract class Animal {
   private breathIn = 0;
   private blame: Record<Cause, number> = { sight: 0, sound: 0, scent: 0 };
   private fleeTo: Point | undefined;
-  private panic = 0;
+  protected panic = 0;
   private stampIn = 0;
   private hourSeconds = 20;
   private wary = 1;
@@ -90,7 +94,7 @@ export abstract class Animal {
 
   private sense(seconds: number, hunter: Presence, around: Surroundings): number {
     const { notices } = this.ways;
-    const view = canSee(this, this.ways.eye, hunter, hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye);
+    const view = canSee(this, this.ways.eye + this.up, hunter, hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye);
     const sight = sightGain(this, this.facing, hunter, around.night, view, this.wary * notices.sight) * seconds;
     const sound = hearingGain(this, hunter, this.wary * notices.sound) * seconds;
     this.breathIn -= seconds;
@@ -110,7 +114,7 @@ export abstract class Animal {
     return gained;
   }
 
-  private beCurious(seconds: number): void {
+  protected beCurious(seconds: number): void {
     if (this.mood === 'calm') this.distracted();
     this.mood = 'curious';
     this.pose = 'watch';
@@ -141,6 +145,15 @@ export abstract class Animal {
     if (this.life !== 'well' || this.mood === 'fleeing') return;
     this.awareness = Math.max(this.awareness, this.ways.alarmedAt + 5);
     this.attention = { x: at.x, z: at.z };
+  }
+
+  /** Another animal's warning makes it look up. True if it had not noticed anything until now. */
+  warn(at: Point): boolean {
+    if (this.life !== 'well' || this.mood === 'fleeing' || this.awareness >= this.ways.curiousAt + 8) return false;
+    const fresh = this.awareness < this.ways.curiousAt;
+    this.awareness = this.ways.curiousAt + 8;
+    this.attention = { x: at.x, z: at.z };
+    return fresh;
   }
 
   /** An arrow hits. What happens next depends on what it went through. */
@@ -177,7 +190,7 @@ export abstract class Animal {
     this.runFrom(from);
   }
 
-  private die(): void {
+  protected die(): void {
     this.life = 'dead';
     this.pose = 'dead';
     this.speed = 0;
@@ -249,7 +262,7 @@ export abstract class Animal {
     return [...thickets].sort((a, b) => score(b) - score(a))[0]!;
   }
 
-  private flee(seconds: number, gained: number, hunter: Point | undefined): void {
+  protected flee(seconds: number, gained: number, hunter: Point | undefined): void {
     this.hideLeft -= seconds;
     if (this.fleeTo && distance(this, this.fleeTo) > 2.5) {
       this.pose = 'run';
@@ -267,6 +280,11 @@ export abstract class Animal {
       }
     }
     if (this.hideLeft > 0 || this.pose === 'run') return;
+    this.calmDown();
+  }
+
+  /** It has hidden long enough, but it is still on its guard. */
+  protected calmDown(): void {
     this.mood = 'curious';
     this.awareness = this.ways.afterHiding;
     this.blame = { sight: 0, sound: 0, scent: 0 };

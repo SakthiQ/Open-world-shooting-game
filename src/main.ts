@@ -92,7 +92,7 @@ panel.onToggle = (open) => {
 };
 panel.onNear = (animal) => {
   controls.gaze.yaw = Math.atan2(world.hunter.x - animal.x, world.hunter.z - animal.z);
-  controls.gaze.pitch = Math.atan2(groundAt(animal.x, animal.z) + animal.species.ways.middle - groundAt(world.hunter.x, world.hunter.z) - tuning.hunter.standingEye, distance(world.hunter, animal));
+  controls.gaze.pitch = Math.atan2(groundAt(animal.x, animal.z) + animal.up + animal.species.ways.middle - groundAt(world.hunter.x, world.hunter.z) - tuning.hunter.standingEye, distance(world.hunter, animal));
 };
 controls.onPress = (key) => {
   if (key === 'KeyT') panel.toggle();
@@ -113,9 +113,9 @@ function animalInView(): Animal | undefined {
   let closest = 0.985;
   for (const animal of animals) {
     const { middle, top } = animal.species.ways;
-    towards.set(animal.x, groundAt(animal.x, animal.z) + middle, animal.z).sub(view.camera.position).normalize();
+    towards.set(animal.x, groundAt(animal.x, animal.z) + animal.up + middle, animal.z).sub(view.camera.position).normalize();
     const straight = ahead.dot(towards);
-    if (straight <= closest || !canSee(hunter, eye, animal, top)) continue;
+    if (straight <= closest || !canSee(hunter, eye, animal, animal.up + top)) continue;
     best = animal;
     closest = straight;
   }

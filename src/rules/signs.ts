@@ -1,7 +1,7 @@
 import { tuning } from '../settings/tuning';
 import type { Organ } from './body';
 import { distance, type Point } from './maths';
-import { grassAt, creekAt } from './meadow';
+import { grassAt, creekAt, oldPines } from './meadow';
 import { species, type Kind, type Species } from './species';
 
 interface Mark extends Point {
@@ -22,7 +22,7 @@ const { signs } = tuning;
 const inWater = (x: number, z: number): boolean => Math.abs(z - creekAt(x)) < 2.6;
 const isMud = (x: number, z: number): boolean => Math.abs(z - creekAt(x)) < 9 && grassAt(x, z) < 0.45;
 
-export interface Walker extends Point { heading: number; speed: number; pose: string; size: number; bleeding: Organ | undefined; species?: Species }
+export interface Walker extends Point { heading: number; speed: number; pose: string; size: number; bleeding: Organ | undefined; species?: Species; up?: number }
 
 /** How far along one animal is to its next print, drop of blood and dropping. */
 interface Trail { walked: number; side: number; bled: number; bledSoFar: number; nextDropping: number; last?: Point }
@@ -38,6 +38,8 @@ export class Signs {
     const { kind: by, together, ways: { tracks } } = walker.species ?? species.deer;
     const moved = trail.last ? distance(trail.last, walker) : 0;
     trail.last = { x: walker.x, z: walker.z };
+    // Nothing reaches the ground from up a tree, so its trail simply stops at the trunk.
+    if ((walker.up ?? 0) > 0) return;
     const { x, z, heading, size } = walker;
     const running = walker.pose === 'run';
     const mud = isMud(x, z);
@@ -135,8 +137,9 @@ export function read(sign: Sign, now: number): { title: string; detail: string }
   }
   const edge = hours < 1.5 ? 'crisp edges' : hours < 5 ? 'edges starting to dry' : 'crumbling edges';
   const { gait, weight } = species[sign.by ?? 'deer'];
+  const climbed = sign.by === 'squirrel' && oldPines.some((t) => distance(t, sign) < 1.1);
   return {
     title: `${sign.running ? 'Running' : gait} ${compassPoint(sign.heading)}`,
-    detail: `${weight(sign.size)}. ${age(hours)}, ${edge}`,
+    detail: `${weight(sign.size)}. ${age(hours)}, ${edge}${climbed ? '. They stop at the tree' : ''}`,
   };
 }
