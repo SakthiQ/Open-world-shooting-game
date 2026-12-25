@@ -14,6 +14,9 @@ export const tuning = {
     /** Dropped needles keep the grass down under a squirrel's pine, out to this many metres. */
     needleRadius: 6,
     needleGrass: 0.1,
+    /** Where skunks dig for grubs, the ground is torn up out to this many metres. */
+    dugRadius: 4.5,
+    dugGrass: 0.08,
   },
 
   clock: {
@@ -192,6 +195,59 @@ export const tuning = {
     /** Nearer than this, it stops scolding and climbs out of sight. */
     tooClose: 6,
   },
+
+  skunk: {
+    notices: { sight: 0.3, sound: 1, scent: 0.3 },
+    frail: { run: 0.25, time: 0.25, survives: 0.35 },
+    tellWithin: 45,
+    eye: 0.2,
+    girth: 0.18,
+    middle: 0.2,
+    top: 0.32,
+    peltBase: 0.6,
+    sizes: [0.88, 1.18],
+    tracks: {
+      stride: 0.3,
+      shuffle: 0.9,
+      bound: 0.7,
+      length: 0.1,
+      apart: 0.06,
+      droppingHours: 1.4,
+      droppingBehind: 0.25,
+      droppingSize: 0.14,
+    },
+    walkSpeed: 0.9,
+    grazeSpeed: 0.4,
+    /** It never hurries, even when wounded. */
+    fleeSpeed: 2.6,
+    curiousAt: 30,
+    alarmedAt: 60,
+    /** Out of reach on purpose: noticing you never makes it run. */
+    fleeAt: 101,
+    hideHours: 0.7,
+    afterHiding: 40,
+    digSeconds: [4, 11],
+    digsWithin: 4,
+    coverFrom: [10, 40],
+    /** It stamps when you are this close, lifts its tail at the next distance, and sprays at the last. */
+    stampWithin: 8,
+    tailWithin: 6,
+    sprayWithin: 4.5,
+    /** The least time each warning lasts, in seconds, and how long it takes to aim. */
+    stampSeconds: 2.5,
+    tailSeconds: 2.5,
+    aimSeconds: 0.9,
+    stampEvery: 0.8,
+    /** You must be this much further off, for this long, before it settles down again. */
+    settlesBeyond: 1,
+    settleSeconds: 2,
+    /** Seconds before it can spray again. */
+    refillSeconds: 90,
+    leaveSeconds: 20,
+  },
+
+  /** Being sprayed does no harm, but animals smell you from this many times as far, fading back to normal. */
+  spray: { scent: 3, seconds: 240 },
 
   hurt: {
     /** How far it runs before it falls, in metres. */

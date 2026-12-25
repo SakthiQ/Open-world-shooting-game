@@ -4,6 +4,8 @@ import type { World } from '../rules/world';
 import type { Cause } from '../rules/memory';
 import { distance } from '../rules/maths';
 import { compassPoint, read, type Sign } from '../rules/signs';
+import { scentReach } from '../rules/senses';
+import { Skunk } from '../rules/skunk';
 import type { Controls } from './controls';
 
 export const find = <T extends Element>(selector: string): T => {
@@ -25,13 +27,16 @@ export class Hud {
     edges: find<HTMLElement>('#edges'), dot: find<HTMLElement>('#dot'),
     sign: find('#sign'), signTitle: find('#signTitle'), signDetail: find('#signDetail'),
     prompt: find<HTMLElement>('#prompt'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
-    kit: find<HTMLElement>('#kit'), arrows: find('#arrows'), focusBar: find<HTMLElement>('#focusBar'),
+    kit: find<HTMLElement>('#kit'), stink: find<HTMLElement>('#stink'), stinkFor: find('#stinkFor'), stinkBar: find<HTMLElement>('#stinkBar'), haze: find<HTMLElement>('#haze'), arrows: find('#arrows'), focusBar: find<HTMLElement>('#focusBar'),
   };
   private closest = Infinity;
   private reached = 0;
   private close = false;
   /** The animals that were running a moment ago. */
   private ran = new Set<Animal>();
+  /** How far a skunk's warning had gone a moment ago. */
+  private stage = 0;
+  private haze = 0;
   private toastLeft = 0;
   private wait = 0;
   /** What the hunter has worked out so far, which decides the next hint. */
@@ -46,7 +51,7 @@ export class Hud {
     this.close = false;
     this.ran.clear();
     this.found = { track: false, blood: false };
-    this.toastLeft = this.wait = 0;
+    this.toastLeft = this.wait = this.stage = this.haze = 0;
     this.parts.kit.hidden = mode !== 'hunt';
     for (const part of ['next', 'closest'] as const) this.parts[part].textContent = '';
     this.parts.prompt.hidden = true;
@@ -78,7 +83,17 @@ export class Hud {
 
     for (const { what, to } of world.happenings) {
       if (what === 'warned' && to && distance(hunter, to) < 100) this.toast(`The ${to.species.short.toLowerCase()} is warning the others`);
+      if (what === 'sprayed') { this.haze = 1; this.toast('It sprayed you. Animals will smell you from much farther away.'); }
+      if (what === 'sprayMissed') this.toast('It sprayed, but you were out of reach');
     }
+
+    const stage = Math.max(0, ...world.animals.map((a) => (a instanceof Skunk ? a.stage : 0)));
+    if (stage > this.stage) this.toast(stage === 1 ? 'The skunk is warning you. Back away slowly.' : stage === 2 ? 'Its tail is up. Back away now.' : 'It is about to spray');
+    this.stage = stage;
+    this.haze = Math.max(0, this.haze - seconds / 5);
+    this.parts.haze.style.opacity = String(Math.max(this.haze, hunter.sprayed > 0 ? 0.22 : 0));
+    this.parts.stink.hidden = hunter.sprayed <= 0;
+    this.parts.stinkBar.style.transform = `scaleX(${hunter.sprayed / tuning.spray.seconds})`;
 
     this.toastLeft -= seconds;
     if (this.toastLeft <= 0) this.parts.toast.classList.remove('on');
@@ -98,6 +113,10 @@ export class Hud {
     set(this.parts.closest, hunting ? `Facing ${compassPoint(controls.gaze.yaw + Math.PI)}`
       : this.closest < 120 ? `Closest ${Math.round(this.closest)} m${this.reached ? `, reached ${this.reached === 1 ? 'once' : `${this.reached} times`}` : ''}` : '');
     set(this.parts.windName, wind.speed < 2.4 ? 'Light' : wind.speed < 4.6 ? 'Steady' : 'Strong');
+    if (hunter.sprayed > 0) {
+      const left = Math.ceil(hunter.sprayed);
+      set(this.parts.stinkFor, `Smelled from ${Math.round(scentReach(wind) * hunter.stink / 5) * 5} m, ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`);
+    }
     const hidden = hunter.crouched && hunter.inTallGrass;
     set(this.parts.posture, hidden ? (hunter.moving ? 'Creeping in tall grass' : 'Hidden in tall grass')
       : hunter.crouched ? 'Crouched in the open' : hunter.running ? 'Running' : 'Standing');
@@ -132,7 +151,7 @@ export class Hud {
     set(this.parts.promptText, beside ? 'Hold to take the pelt' : 'Pick up the arrow');
 
     set(this.parts.next, beside ? '' : !world.quarry
-      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, patches of short grass, and old bare pines. Hold F to search for tracks.'
+      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, short grass, old bare pines and dug-up earth. Hold F to search for tracks.'
       : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');
   }
 

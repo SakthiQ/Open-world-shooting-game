@@ -66,7 +66,7 @@ export class Menu {
     const { mode } = this.choices;
     const paused = this.started === mode;
     this.goal.textContent = paused ? mode === 'hunt' ? 'Paused. The meadow is waiting where you left it.' : 'Paused. The deer is waiting where you left it.'
-      : mode === 'hunt' ? 'Track a deer, a rabbit or a squirrel, get close, and make one clean shot.'
+      : mode === 'hunt' ? 'Track an animal, get close, and make one clean shot. Give skunks some room.'
         : 'Get within 10 metres of the deer without scaring it. You have no weapon, only patience.';
     find('#advice').textContent = mode === 'hunt'
       ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres for a deer and 12 for anything small. Aim just behind the front leg.'

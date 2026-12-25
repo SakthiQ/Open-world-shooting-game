@@ -279,6 +279,30 @@ Scared, it runs up the trunk, comes round to your side and scolds you. Every oth
 | Survives a muscle hit | 1 time in 4 |
 | Size | × 0.9 to 1.1 |
 
+### How the skunk behaves
+
+Three skunks live in the meadow. Each digs for grubs in two patches of torn-up earth, from 16:30 to 9:00, and sleeps the rest of the day beside a rock. Noticing you never makes it run, and it never remembers you.
+
+If you come too close it warns you, always in this order and never skipping a step:
+
+| Warning | When you are within | Lasts at least |
+| --- | --- | --- |
+| Stamps its front feet | 8 m | 2.5 seconds |
+| Turns its back and lifts its tail | 6 m | 2.5 seconds |
+| Takes aim, then sprays | 4.5 m | 0.9 seconds |
+
+Backing away even at a crouch is always quick enough. It settles down once you have been 1 m beyond the distance for 2 seconds, and cannot spray again for 90 seconds.
+
+Spray does no damage. Animals smell you from three times as far, fading back to normal over 4 real minutes, or 2 game hours. The screen shows the distance and the time left.
+
+| Item | Skunk |
+| --- | --- |
+| Sees and smells you from | 30% of the usual distance |
+| Walking and fleeing speed | 0.9 m/s and 2.6 m/s |
+| Runs and lives after a wound | A quarter as far and as long as a deer |
+| Survives a muscle hit | 35 times in 100 |
+| Size | × 0.9 to 1.2 |
+
 After taking a pelt you can keep hunting the same day, or sleep until dawn.
 
 ### Species values

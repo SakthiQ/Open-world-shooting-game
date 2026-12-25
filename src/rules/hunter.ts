@@ -19,13 +19,19 @@ export class Hunter implements Presence {
   inTallGrass = false;
   noise: number = noise.still;
   speed = 0;
+  /** Seconds until the skunk spray has worn off. */
+  sprayed = 0;
   private vx = 0;
   private vz = 0;
+
+  /** Spray smells strongest at first and slowly fades. */
+  get stink(): number { return 1 + (tuning.spray.scent - 1) * (this.sprayed / tuning.spray.seconds); }
 
   constructor(public x: number, public z: number) {}
 
   tick(seconds: number, steps: Steps): void {
     this.crouched = steps.crouch;
+    this.sprayed = Math.max(0, this.sprayed - seconds);
     const push = Math.hypot(steps.x, steps.z);
     this.running = steps.run && !steps.crouch && push > 0.1;
     const top = this.crouched ? crouchSpeed : this.running ? runSpeed : walkSpeed;

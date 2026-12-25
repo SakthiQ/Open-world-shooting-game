@@ -8,6 +8,8 @@ export interface Presence extends Point {
   inTallGrass: boolean;
   /** How far away the hunter can be heard right now. */
   noise: number;
+  /** How many times stronger than usual they smell. */
+  stink?: number;
 }
 
 export interface Air { direction: number; speed: number }
@@ -43,9 +45,9 @@ export const scentReach = (wind: Air): number =>
   wind.speed < smell.calmWind ? smell.reach : smell.reach + smell.reachPerWind * wind.speed;
 
 /** Awareness gained from one breath of air at this spot. */
-export function scentPerBreath(animal: Point, hunter: Point, wind: Air, nose = 1): number {
+export function scentPerBreath(animal: Point, hunter: Point & { stink?: number }, wind: Air, nose = 1): number {
   const away = distance(animal, hunter);
-  const reach = scentReach(wind) * nose;
+  const reach = scentReach(wind) * nose * (hunter.stink ?? 1);
   if (away > reach) return 0;
   if (wind.speed >= smell.calmWind && away > 0.5) {
     const offWind = Math.abs(turn(wind.direction, directionTo(hunter, animal)));

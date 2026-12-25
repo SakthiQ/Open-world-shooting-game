@@ -1,8 +1,8 @@
 import { tuning } from '../settings/tuning';
-import { deerAnatomy, rabbitAnatomy, squirrelAnatomy, type Anatomy } from './body';
+import { deerAnatomy, rabbitAnatomy, skunkAnatomy, squirrelAnatomy, type Anatomy } from './body';
 
 /** Every kind of animal in the valley. A new one starts with its name here. */
-export type Kind = 'deer' | 'rabbit' | 'squirrel';
+export type Kind = 'deer' | 'rabbit' | 'squirrel' | 'skunk';
 
 /** The numbers every kind of animal needs. They live in tuning.ts. */
 export interface Ways {
@@ -33,7 +33,7 @@ export interface Species {
   /** Small enough to carry off whole, so nothing is left lying there. */
   pocket: boolean;
   /** The shape its feet leave, and whether one mark stands for all four of them. */
-  mark: 'hoof' | 'hop' | 'bound';
+  mark: 'hoof' | 'hop' | 'bound' | 'paw';
   together: boolean;
   /** What a print says about the animal that left it. */
   weight: (size: number) => string;
@@ -54,5 +54,10 @@ export const species: Record<Kind, Species> = {
     kind: 'squirrel', name: 'Squirrel', short: 'Squirrel', ways: tuning.squirrel, anatomy: squirrelAnatomy,
     gait: 'Bounding', pocket: true, mark: 'bound', together: true,
     weight: (size) => (size > 1.06 ? 'A big squirrel' : size > 0.96 ? 'A squirrel' : 'A small squirrel'),
+  },
+  skunk: {
+    kind: 'skunk', name: 'Skunk', short: 'Skunk', ways: tuning.skunk, anatomy: skunkAnatomy,
+    gait: 'Waddling', pocket: true, mark: 'paw', together: false,
+    weight: (size) => (size > 1.07 ? 'A big skunk' : size > 0.95 ? 'A skunk, claws showing' : 'A small skunk'),
   },
 };

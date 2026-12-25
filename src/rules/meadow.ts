@@ -1,5 +1,5 @@
 import { tuning } from '../settings/tuning';
-import { distance, mix, noise, randomFrom, smoothstep, type Point } from './maths';
+import { directionTo, distance, mix, noise, randomFrom, smoothstep, type Point } from './maths';
 
 export type Need = 'food' | 'water' | 'bed';
 
@@ -76,6 +76,8 @@ export function grassAt(x: number, z: number): number {
   let height = 0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5));
   const lawn = lawnAt(x, z);
   if (lawn > 0) height = mix(height, Math.min(height, tuning.meadow.lawnGrass), lawn);
+  const dug = dugAt(x, z);
+  if (dug > 0) height = mix(height, Math.min(height, tuning.meadow.dugGrass), dug);
   const needles = needlesAt(x, z);
   if (needles > 0) height = mix(height, Math.min(height, tuning.meadow.needleGrass), needles);
   return height * smoothstep(2.2, 3.6, creek);
@@ -89,6 +91,26 @@ export const trunkAt = (tree: Tree, up: number): number => mix(0.35, 0.2, Math.m
 export const isTallGrass = (x: number, z: number): boolean => grassAt(x, z) >= tuning.meadow.tallGrass;
 
 export const blockers: readonly Blocker[] = makeBlockers();
+
+/** A skunk's home: a bed beside a rock where it sleeps out the day, and two places it digs for grubs. */
+export interface Den { bed: Point; evening: Point; morning: Point }
+const den = (rock: number, evening: Point, morning: Point): Den => {
+  const r = blockers[rock]!;
+  const way = directionTo(r, evening);
+  const out = r.radius + 0.45;
+  return { bed: { x: r.x + Math.sin(way) * out, z: r.z + Math.cos(way) * out }, evening, morning };
+};
+export const dens: readonly Den[] = [
+  den(21, { x: 67, z: -112 }, { x: 52, z: -138 }),
+  den(18, { x: -64, z: 102 }, { x: -63, z: 132 }),
+  den(0, { x: -140, z: -61 }, { x: -114, z: -46 }),
+];
+const diggings = dens.flatMap((d) => [d.evening, d.morning]);
+/** How torn up the ground is, from 0 to 1. */
+export function dugAt(x: number, z: number): number {
+  const { dugRadius } = tuning.meadow;
+  return Math.max(...diggings.map((p) => 1 - smoothstep(dugRadius - 1.5, dugRadius + 1.5, distance({ x, z }, p))));
+}
 
 /** Picked from the lone trees, to be well apart and clear of where the deer feeds. */
 export const oldPines: readonly Tree[] = [2, 6, 10, 13, 14].map((i) => blockers.filter((b) => b.kind === 'tree')[i]!);

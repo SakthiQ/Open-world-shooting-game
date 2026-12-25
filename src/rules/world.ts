@@ -1,5 +1,5 @@
 import { tuning } from '../settings/tuning';
-import type { Animal } from './animal';
+import type { Animal, AnimalSound } from './animal';
 import { pierce, type Organ, type Vec } from './body';
 import { Bow, fly, hasLanded, sightLift, type Arrow } from './bow';
 import { Clock, type Mode } from './clock';
@@ -7,10 +7,11 @@ import { Deer } from './deer';
 import { Focus } from './focus';
 import { Hunter, type Steps } from './hunter';
 import { distance, mix, randomFrom } from './maths';
-import { groundAt, oldPines, spots, warrens } from './meadow';
+import { dens, groundAt, oldPines, spots, warrens } from './meadow';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
 import { Rabbit } from './rabbit';
 import { Signs } from './signs';
+import { Skunk } from './skunk';
 import { Squirrel } from './squirrel';
 import { Wind } from './wind';
 
@@ -29,7 +30,7 @@ export interface Actions {
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed';
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
@@ -50,6 +51,8 @@ export class World {
   readonly arrows: Arrow[] = [];
   /** What happened during the last tick. */
   happenings: Happening[] = [];
+  /** Every sound an animal made during the last tick. */
+  calls: { from: Animal; sound: AnimalSound }[] = [];
   harvest: Harvest | undefined;
   /** 0 to 1 while harvesting. */
   harvesting = 0;
@@ -67,6 +70,7 @@ export class World {
       const luck = (i: number): (() => number) => randomFrom(seed * 7919 + i);
       warrens.forEach((home, i) => this.animals.push(new Rabbit(home, luck(i + 1))));
       oldPines.forEach((home, i) => this.animals.push(new Squirrel(home, luck(i + 11))));
+      dens.forEach((home, i) => this.animals.push(new Skunk(home, luck(i + 21))));
     }
     this.clock = new Clock(mode, mode === 'hunt' ? tuning.clock.startHour - 24 : undefined);
     // The animals have already lived a day here, so there are tracks to find.
@@ -76,6 +80,7 @@ export class World {
   /** Advances by real time, in small equal steps so speed never changes the outcome. */
   tick(seconds: number, steps: Steps, actions: Actions = idle): void {
     this.happenings = [];
+    this.calls = [];
     this.owed += Math.min(seconds, 0.25);
     while (this.owed >= step) {
       this.owed -= step;
@@ -100,8 +105,18 @@ export class World {
       animal.tick(seconds, noticed ? this.hunter : undefined, around);
       if (this.mode === 'hunt') this.signs.tick(seconds / this.clock.hourSeconds, this.clock.total, animal, animal.random);
       if (life !== 'dead' && animal.life === 'dead') this.onDeath(animal);
-      if (animal.sounds.includes('scold')) this.warnOthers(animal);
+      for (const sound of animal.sounds) {
+        if (noticed) this.calls.push({ from: animal, sound });
+        if (sound === 'scold') this.warnOthers(animal);
+        if (sound === 'spray' && animal instanceof Skunk) this.spray(animal);
+      }
     }
+  }
+
+  private spray(from: Skunk): void {
+    const caught = from.reaches(this.hunter);
+    if (caught) this.hunter.sprayed = tuning.spray.seconds;
+    this.happenings.push({ what: caught ? 'sprayed' : 'sprayMissed', to: from });
   }
 
   /** Every other kind of animal in earshot looks up. */

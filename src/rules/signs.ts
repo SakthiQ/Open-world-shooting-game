@@ -61,7 +61,7 @@ export class Signs {
       };
       // A bounding deer lands all four feet close together.
       if (together) step(0, 0);
-      else if (running) for (const [a, s] of [[0.35, 1], [0.3, -1], [-0.2, 0.7], [-0.3, -0.7]] as const) step(a, s);
+      else if (running) for (const [a, s] of [[0.35, 1], [0.3, -1], [-0.2, 0.7], [-0.3, -0.7]] as const) step(a * (tracks.apart / species.deer.ways.tracks.apart), s);
       else step(0, trail.side);
     }
 

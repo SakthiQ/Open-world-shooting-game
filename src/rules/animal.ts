@@ -1,15 +1,15 @@
 import { tuning } from '../settings/tuning';
 import { worseOf, type Organ, type Pose } from './body';
 import { clamp, directionTo, distance, mix, radians, turn, turnTowards, type Point } from './maths';
-import { canSee, keepClear, thickets } from './meadow';
+import { canSee, isTallGrass, keepClear, thickets } from './meadow';
 import type { Cause, Memory } from './memory';
 import { hearingGain, scentPerBreath, sightGain, type Air, type Presence } from './senses';
 import type { Species } from './species';
 
-export type Mood = 'calm' | 'curious' | 'alarmed' | 'fleeing';
+export type Mood = 'calm' | 'curious' | 'alarmed' | 'defending' | 'fleeing';
 /** Down means it cannot rise, but still needs a finishing shot. */
 export type Life = 'well' | 'hurt' | 'down' | 'dead';
-export type AnimalSound = 'snort' | 'stamp' | 'thump' | 'scold';
+export type AnimalSound = 'snort' | 'stamp' | 'thump' | 'scold' | 'spray';
 
 export interface Surroundings { hour: number; night: boolean; wind: Air; hourSeconds: number }
 
@@ -260,6 +260,23 @@ export abstract class Animal {
     const score = (t: Point): number =>
       distance(t, danger) - Math.abs(turn(away, directionTo(this, t))) * 60 - (distance(t, this) < 30 ? 200 : 0);
     return [...thickets].sort((a, b) => score(b) - score(a))[0]!;
+  }
+
+  /** The best tall grass between two distances, on the far side from trouble. */
+  protected tallGrassFrom(danger: Point, [near, far]: readonly [number, number]): Point | undefined {
+    const away = directionTo(danger, this);
+    let best: Point | undefined;
+    let most = -Infinity;
+    for (let r = near; r <= far; r += 5) {
+      for (let a = 0; a < 24; a++) {
+        const way = (a / 24) * Math.PI * 2;
+        const at = { x: this.x + Math.sin(way) * r, z: this.z + Math.cos(way) * r };
+        if (Math.hypot(at.x, at.z) > tuning.meadow.size / 2 - 15 || !isTallGrass(at.x, at.z)) continue;
+        const score = distance(at, danger) - Math.abs(turn(away, way)) * 12 - r * 0.4;
+        if (score > most) { most = score; best = at; }
+      }
+    }
+    return best;
   }
 
   protected flee(seconds: number, gained: number, hunter: Point | undefined): void {

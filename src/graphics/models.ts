@@ -4,10 +4,11 @@ import type { Kind } from '../rules/species';
 import deerFile from '../models/deer.glb?url';
 import rabbitFile from '../models/rabbit.glb?url';
 import squirrelFile from '../models/squirrel.glb?url';
+import skunkFile from '../models/skunk.glb?url';
 import hunterFile from '../models/hunter.glb?url';
 
 export type Models = Record<Kind | 'hunter', Group>;
-const files: Record<keyof Models, string> = { deer: deerFile, rabbit: rabbitFile, squirrel: squirrelFile, hunter: hunterFile };
+const files: Record<keyof Models, string> = { deer: deerFile, rabbit: rabbitFile, squirrel: squirrelFile, skunk: skunkFile, hunter: hunterFile };
 
 async function bytes(file: string): Promise<ArrayBuffer> {
   if (!file.startsWith('data:')) {

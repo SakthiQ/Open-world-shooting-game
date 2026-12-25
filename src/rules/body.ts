@@ -130,6 +130,40 @@ export const squirrelAnatomy: Anatomy = {
   box: v(0.15, 0.3, 0.25),
 };
 
+/** A skunk: low, broad and slow. */
+export const skunkAnatomy: Anatomy = {
+  stance: {
+    walk: { low: 0, neck: 1.35 },
+    graze: { low: 0.01, neck: 1.95 },
+    drink: { low: 0.01, neck: 2 },
+    rest: { low: 0.075, neck: 1.6 },
+    watch: { low: 0, neck: 0.95 },
+    check: { low: 0, neck: 1.1 },
+    stamp: { low: 0, neck: 1.25 },
+    run: { low: 0, neck: 1.35 },
+    hide: { low: 0.05, neck: 1.6 },
+    down: { low: 0.08, neck: 1.8 },
+    dead: { low: 0.09, neck: 1.5 },
+  },
+  shapes: (neck) => {
+    const base = v(0, 0.19, 0.14);
+    const head = v(0, base.y + Math.cos(neck) * 0.11, base.z + Math.sin(neck) * 0.11);
+    const nose = v(0, head.y - 0.025, head.z + 0.08);
+    return [
+      { organ: 'heart', from: v(0, 0.13, 0.12), to: v(0, 0.13, 0.09), radius: 0.036, narrow: 1 },
+      { organ: 'lungs', from: v(0, 0.165, 0.13), to: v(0, 0.175, 0.02), radius: 0.058, narrow: 1 },
+      { organ: 'spine', from: v(0, 0.255, 0.1), to: v(0, 0.265, -0.15), radius: 0.015, narrow: 1 },
+      { organ: 'spine', from: head, to: v(0, mix(head.y, nose.y, 0.4), mix(head.z, nose.z, 0.4)), radius: 0.036, narrow: 1 },
+      { organ: 'liver', from: v(0, 0.155, -0.03), to: v(0, 0.155, -0.06), radius: 0.05, narrow: 1 },
+      { organ: 'muscle', from: v(0, 0.17, 0.13), to: v(0, 0.18, -0.15), radius: 0.11, narrow: 0.95 },
+      { organ: 'muscle', from: base, to: head, radius: 0.06, narrow: 1 },
+      { organ: 'muscle', from: head, to: nose, radius: 0.045, narrow: 1 },
+    ];
+  },
+  chest: 0.165,
+  box: v(0.25, 0.5, 0.5),
+};
+
 /** Most serious first. An arrow that passes through several counts as the worst of them. */
 const worst: readonly Organ[] = ['heart', 'lungs', 'spine', 'liver', 'muscle'];
 export const worseOf = (a: Organ, b: Organ): Organ => (worst.indexOf(a) <= worst.indexOf(b) ? a : b);

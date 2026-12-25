@@ -1,8 +1,8 @@
 import { tuning } from '../settings/tuning';
 import type { Surroundings } from './animal';
 import { Hopper } from './hopper';
-import { directionTo, distance, mix, radians, turn, type Point } from './maths';
-import { isTallGrass, type Warren } from './meadow';
+import { directionTo, distance, mix, radians, type Point } from './maths';
+import type { Warren } from './meadow';
 import { species } from './species';
 
 const { rabbit: ways } = tuning;
@@ -58,21 +58,5 @@ export class Rabbit extends Hopper {
     this.moveTo(next, speed, seconds, 13);
   }
 
-  /** The best tall grass nearby, on the far side from trouble. */
-  protected override coverFrom(danger: Point): Point {
-    const [near, far] = ways.coverFrom;
-    const away = directionTo(danger, this);
-    let best: Point | undefined;
-    let most = -Infinity;
-    for (let r = near; r <= far; r += 5) {
-      for (let a = 0; a < 24; a++) {
-        const way = (a / 24) * Math.PI * 2;
-        const at = { x: this.x + Math.sin(way) * r, z: this.z + Math.cos(way) * r };
-        if (Math.hypot(at.x, at.z) > tuning.meadow.size / 2 - 15 || !isTallGrass(at.x, at.z)) continue;
-        const score = distance(at, danger) - Math.abs(turn(away, way)) * 12 - r * 0.4;
-        if (score > most) { most = score; best = at; }
-      }
-    }
-    return best ?? super.coverFrom(danger);
-  }
+  protected override coverFrom(danger: Point): Point { return this.tallGrassFrom(danger, ways.coverFrom) ?? super.coverFrom(danger); }
 }

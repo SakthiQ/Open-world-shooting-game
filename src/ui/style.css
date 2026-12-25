@@ -63,6 +63,12 @@ p, h1, h2, dl, dd { margin: 0; }
 .hud-rate { top: var(--s6); right: var(--s6); font-size: 15px; }
 .hud-wind { bottom: var(--s6); left: var(--s6); display: flex; align-items: center; gap: var(--s3); line-height: 1.25; }
 .hud-wind svg { filter: drop-shadow(0 1px 3px #0f130d99); }
+.hud-stink { bottom: 92px; left: var(--s6); width: 220px; line-height: 1.25; }
+.hud-stink > p:first-child { color: #dfe37a; font-weight: 700; }
+.hud-stink .focus-bar { margin-top: var(--s1); }
+.hud-stink .focus-bar i { background: #dfe37a; }
+/* A sour yellow haze, thick at first and then only at the edges. */
+.hud-haze { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, #c3c84a4d 30%, #a9b03acc 100%); }
 .hud-body { bottom: var(--s6); left: 50%; translate: -50%; text-align: center; line-height: 1.25; }
 .hud-range { top: calc(50% + 48px); left: 50%; translate: -50%; }
 .hud-toast {

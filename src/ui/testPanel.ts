@@ -4,6 +4,7 @@ import { spots } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
 import { Deer } from '../rules/deer';
 import { Rabbit } from '../rules/rabbit';
+import { placeAt, Skunk } from '../rules/skunk';
 import { Squirrel } from '../rules/squirrel';
 import { species, type Kind } from '../rules/species';
 import type { World } from '../rules/world';
@@ -112,6 +113,7 @@ export class TestPanel {
     set('goal', animal instanceof Deer && animal.goal ? `${animal.goal.name} (${animal.need})` : 'nowhere yet');
     if (animal instanceof Rabbit) set('goal', { lawn: 'its lawn', patch: 'its other lawn', form: 'tall grass, to rest' }[animal.place]);
     if (animal instanceof Squirrel) set('goal', animal.up > 0 ? `up its tree, ${animal.up.toFixed(1)} m` : animal.foraging ? 'under its tree' : 'its tree');
+    if (animal instanceof Skunk) set('goal', ['', 'warning you: stamping', 'warning you: tail up', 'taking aim'][animal.stage] || { bed: 'its bed by a rock', evening: 'its evening digging', morning: 'its morning digging' }[placeAt(clock.hour)]);
     set('away', `${distance(animal, hunter).toFixed(0)} m`);
     set('sight', `+${animal.feels.sight.toFixed(1)} a second`);
     set('sound', `+${animal.feels.sound.toFixed(0)} a second`);

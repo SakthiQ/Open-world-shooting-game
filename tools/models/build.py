@@ -547,6 +547,86 @@ def build_squirrel():
     rig([body, *extras], SQUIRREL_BONES, "squirrel")
 
 
+# --- The skunk ----------------------------------------------------------------
+
+K_NECK = np.array([0, 0.19, 0.14])
+K_HEAD = K_NECK + 0.11 * np.array([0, math.cos(1.35), math.sin(1.35)])
+SKUNK_BONES = {
+    "body": ((0, 0.17, -0.08), None), "head": (K_NECK, "body"),
+    "tail": ((0, 0.2, -0.2), "body"), "brush": ((0, 0.215, -0.32), "tail"),
+}
+for side, name in ((1, "L"), (-1, "R")):
+    SKUNK_BONES[f"front{name}"] = ((side * 0.055, 0.14, 0.11), "body")
+    SKUNK_BONES[f"back{name}"] = ((side * 0.06, 0.14, -0.12), "body")
+
+
+def skunk_parts():
+    parts = [
+        Part((0, 0.165, 0.12), 0.075, (0, 0.18, -0.03), 0.1, "body", 0.95, 0.05),
+        Part((0, 0.18, -0.03), 0.102, (0, 0.175, -0.15), 0.092, "body", 1, 0.05),
+        Part((0, 0.18, 0.13), 0.062, K_HEAD - [0, 0, 0.01], 0.052, "head", 0.95, 0.035),
+        Part(K_HEAD, 0.05, K_HEAD + [0, -0.022, 0.075], 0.024, "head", 0.9, 0.025),
+        Part((0, 0.195, -0.19), 0.036, (0, 0.215, -0.32), 0.062, "tail", 0.8, 0.035),
+        Part((0, 0.215, -0.32), 0.066, (0, 0.21, -0.47), 0.06, "brush", 0.8, 0.03),
+        Part((0, 0.21, -0.47), 0.056, (0, 0.2, -0.54), 0.02, "brush", 0.8, 0.02),
+    ]
+    for x, name in ((1, "L"), (-1, "R")):
+        parts += [
+            Part((x * 0.052, 0.13, 0.105), 0.04, (x * 0.06, 0.04, 0.115), 0.022, f"front{name}", 1, 0.02),
+            Part((x * 0.06, 0.02, 0.115), 0.021, (x * 0.062, 0.014, 0.15), 0.016, f"front{name}", 1, 0.01),
+            Part((x * 0.058, 0.13, -0.12), 0.058, (x * 0.068, 0.045, -0.13), 0.026, f"back{name}", 0.9, 0.025),
+            Part((x * 0.068, 0.02, -0.14), 0.021, (x * 0.07, 0.014, -0.085), 0.017, f"back{name}", 1, 0.01),
+        ]
+    return parts
+
+
+def skunk_coat(p):
+    black, sheen, white, pink = linear("#242228"), linear("#3d3a42"), linear("#f2efe6"), linear("#8d5f57")
+    colours = np.tile(black, (len(p), 1))
+
+    def blend(to, amount):
+        nonlocal colours
+        a = np.clip(amount, 0, 1)[:, None]
+        colours = colours * (1 - a) + to * a
+
+    x, y, z = p.T
+    blend(sheen, (y - 0.12) / 0.12 * 0.8)
+    # A white cap that splits into two stripes along the back, and joins again at the tail.
+    apart = 0.07 * np.clip((0.1 - z) / 0.12, 0, 1) * np.clip((z + 0.24) / 0.07, 0, 1)
+    top = np.where(z > 0.12, 0.195, 0.185)
+    stripe = (np.abs(np.abs(x) - apart) < 0.031) & (y > top) & (z < 0.225)
+    blend(white, stripe * 1.0)
+    blend(white, np.where((np.abs(x) < 0.008) & (z > 0.225) & (y > K_HEAD[1] - 0.005), 1, 0))
+    blend(white, np.where(z < -0.44, 1, 0))
+    blend(white, np.where((z < -0.24) & (np.abs(x) > 0.03) & (y > 0.2), 0.75, 0))
+    blend(pink, np.where(z > K_HEAD[2] + 0.092, 1, 0))
+    return colours
+
+
+def build_skunk():
+    fresh_scene()
+    parts = skunk_parts()
+    body = make("coat", *sculpt(parts, 0.007))
+    simplify(body, 1250)
+    p = points(body)
+    paint(body, skunk_coat(p))
+    bones, pull = soft_weights(p, parts, 0.008)
+    for b, name in enumerate(bones):
+        group = body.vertex_groups.new(name=name)
+        for i in np.nonzero(pull[:, b] > 0.04)[0]:
+            group.add([int(i)], float(pull[i, b]), "REPLACE")
+    extras = []
+    for side in (1, -1):
+        ear = ball(f"ear{side}", K_HEAD + [side * 0.038, 0.034, -0.008], (0.013, 0.014, 0.008))
+        flat(ear, "#1b1a1e")
+        eye = ball(f"eye{side}", K_HEAD + [side * 0.033, 0.008, 0.034], (0.006, 0.0085, 0.0085))
+        flat(eye, "#4a3a2c")
+        for thing in (ear, eye):
+            follow(thing, "head")
+            extras.append(thing)
+    rig([body, *extras], SKUNK_BONES, "skunk")
+
+
 # --- The bow, an arrow and gloved hands ----------------------------------------
 # Here z points back towards the archer, as it does for the game's camera.
 
@@ -634,6 +714,6 @@ def build_hunter():
 
 
 if __name__ == "__main__":
-    builders = {"deer": build_deer, "rabbit": build_rabbit, "squirrel": build_squirrel, "hunter": build_hunter}
+    builders = {"deer": build_deer, "rabbit": build_rabbit, "squirrel": build_squirrel, "skunk": build_skunk, "hunter": build_hunter}
     for model in sys.argv[1:] or builders:
         builders[model]()

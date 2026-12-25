@@ -12,7 +12,7 @@ import type { Daylight } from './daylight';
 
 const most = 700;
 const seenFrom = 40;
-const shapes = { bound: -2, hop: -1, hoof: 0, blood: 1, dropping: 2, arrow: 3 };
+const shapes = { paw: -3, bound: -2, hop: -1, hoof: 0, blood: 1, dropping: 2, arrow: 3 };
 
 const blood: Record<Organ, { colour: Color; size: number }> = {
   heart: { colour: new Color('#6e0808'), size: 0.3 },
@@ -75,6 +75,16 @@ const fragment = /* glsl */ `
     float front = max(paw(p, vec2(0.05, -0.2), vec2(0.06, 0.08)), paw(p, vec2(-0.04, -0.38), vec2(0.06, 0.08)));
     return max(back, front);
   }
+  /** One skunk foot: a pad, five toes in a row, and the points of its long claws. */
+  float pawprint(vec2 p) {
+    float all = paw(p, vec2(0.0, -0.12), vec2(0.2, 0.2));
+    for (int i = -2; i <= 2; i++) {
+      float k = float(i);
+      all = max(all, paw(p, vec2(k * 0.1, 0.17 - k * k * 0.018), vec2(0.052, 0.07)));
+      all = max(all, paw(p, vec2(k * 0.115, 0.38 - k * k * 0.03), vec2(0.022, 0.045)));
+    }
+    return all;
+  }
   /** A squirrel's: big back feet spread in front, small front feet side by side behind. */
   float bound(vec2 p) {
     p.x = abs(p.x);
@@ -97,7 +107,7 @@ const fragment = /* glsl */ `
     return all;
   }
   void main() {
-    float shape = vMark.x < -1.5 ? bound(vUv) : vMark.x < -0.5 ? hop(vUv) : vMark.x < 0.5 ? max(toe(vUv, 1.0), toe(vUv, -1.0))
+    float shape = vMark.x < -2.5 ? pawprint(vUv) : vMark.x < -1.5 ? bound(vUv) : vMark.x < -0.5 ? hop(vUv) : vMark.x < 0.5 ? max(toe(vUv, 1.0), toe(vUv, -1.0))
       : vMark.x < 1.5 ? blot(vUv, vMark.z)
       : vMark.x < 2.5 ? pellets(vUv)
       : smoothstep(0.5, 0.42, length(vUv)) * smoothstep(0.32, 0.42, length(vUv));

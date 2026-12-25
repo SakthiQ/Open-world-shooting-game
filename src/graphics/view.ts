@@ -128,7 +128,7 @@ export class View {
 
     this.grass.update(seconds, hunter, this.eye, wind, light);
     this.pollen.update(seconds, wind, light, this.renderer.domElement.height);
-    this.herd.update(seconds, world.animals);
+    this.herd.update(seconds, world);
     this.markers.update(world, this.watched ?? world.deer);
     const hunting = world.mode === 'hunt';
     this.marks.plain.visible = hunting;

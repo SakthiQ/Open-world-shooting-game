@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1c2119" />
-    <meta name="description" content="A slow, first-person hunting game set in 1908. Track deer, rabbits and squirrels that see, hear and smell you." />
+    <meta name="description" content="A slow, first-person hunting game set in 1908. Track deer, rabbits, squirrels and skunks that see, hear and smell you." />
     <title>Wilderness Trail</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c2119'/%3E%3Cg fill='%23e3a84f'%3E%3Cpath d='M14.6 5C10.4 8.5 9 15 11 26c3-1.5 4.3-4 4.3-8.5C15.3 13 15.2 9 14.6 5Z'/%3E%3Cpath d='M17.4 5C21.6 8.5 23 15 21 26c-3-1.5-4.3-4-4.3-8.5C16.7 13 16.8 9 17.4 5Z'/%3E%3C/g%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/ui/style.css" />
@@ -13,6 +13,7 @@
     <canvas id="view" aria-label="The meadow, seen through your eyes"></canvas>
 
     <div id="hud" class="hud" hidden>
+      <div id="haze" class="hud-haze"></div>
       <div id="edges" class="hud-edges"></div>
       <div class="hud-time">
         <p id="time" class="time"></p>
@@ -26,6 +27,11 @@
       <p id="prompt" class="hud-prompt" hidden><kbd>E</kbd> <span id="promptText"></span><i id="promptBar"></i></p>
       <p id="toast" class="hud-toast" role="status"></p>
       <p id="hint" class="hud-hint" hidden></p>
+      <div id="stink" class="hud-stink" hidden>
+        <p>Skunk spray on you</p>
+        <p id="stinkFor" class="quiet"></p>
+        <div class="focus-bar"><i id="stinkBar"></i></div>
+      </div>
       <div id="wind" class="hud-wind">
         <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">
           <circle cx="24" cy="24" r="22" class="wind-ring" />
