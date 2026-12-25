@@ -1,5 +1,7 @@
 import { clamp, directionTo, distance, turn } from '../rules/maths';
-import { camp } from '../rules/meadow';
+import { brookAt, gladeAt, toBrook, underTrees } from '../rules/forest';
+import { byWater, camp, creekAt, inWater } from '../rules/meadow';
+import { Voices } from './voices';
 import type { Animal } from '../rules/animal';
 import { tuning } from '../settings/tuning';
 import type { Kind } from '../rules/species';
@@ -16,6 +18,9 @@ const voices: Record<Kind, { carries: number; snort: [number, number, number][];
   bear: { carries: 150, snort: [[0.8, 420, 0.4], [0.4, 900, 0.3]], stamp: [[0.8, 80, 0.2], [0.3, 500, 0.1]], falls: 1.2 },
 };
 
+/** The volume of everything together. */
+const full = 1.35;
+
 /** Simple made-up sounds: wind, your footsteps, and the animals' warnings. No sound files yet. */
 export class Sound {
   private context: AudioContext | undefined;
@@ -26,8 +31,11 @@ export class Sound {
   private walked = 0;
   private nextBird = 3;
   private nextCrackle = 0;
-  /** Birds stay silent for a while after a shot. */
-  private hush = 0;
+  private nextNight = 4;
+  private nextThunder = 12;
+  private water!: { gain: GainNode; pan: StereoPannerNode };
+  private crickets!: GainNode;
+  private life!: Voices;
   private muted = false;
 
   /** Browsers only allow sound after a click, so this runs when play starts. */
@@ -36,8 +44,14 @@ export class Sound {
     const context = new AudioContext();
     this.context = context;
     this.master = context.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.8;
-    this.master.connect(context.destination);
+    this.master.gain.value = this.muted ? 0 : full;
+    // Keeps a gunshot beside a roaring bear from crackling.
+    const limit = context.createDynamicsCompressor();
+    limit.threshold.value = -10;
+    limit.ratio.value = 12;
+    limit.attack.value = 0.002;
+    limit.release.value = 0.18;
+    this.master.connect(limit).connect(context.destination);
 
     this.hiss = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
     const data = this.hiss.getChannelData(0);
@@ -70,28 +84,58 @@ export class Sound {
     this.rain.gain.value = 0;
     falling.connect(patter).connect(soft).connect(this.rain).connect(this.master);
     falling.start();
+
+    // Running water, somewhere to one side.
+    const running = context.createBufferSource();
+    running.buffer = this.hiss;
+    running.loop = true;
+    running.playbackRate.value = 0.61;
+    const babble = context.createBiquadFilter();
+    babble.type = 'bandpass';
+    babble.frequency.value = 780;
+    babble.Q.value = 0.9;
+    // The tone wavers, which is what makes it sound like water and not wind.
+    const waver = context.createOscillator();
+    waver.frequency.value = 3.3;
+    const depth = context.createGain();
+    depth.gain.value = 210;
+    waver.connect(depth).connect(babble.frequency);
+    waver.start();
+    this.water = { gain: context.createGain(), pan: context.createStereoPanner() };
+    this.water.gain.gain.value = 0;
+    running.connect(babble).connect(this.water.gain).connect(this.water.pan).connect(this.master);
+    running.start();
+
+    this.life = new Voices(context, this.master);
+    this.crickets = this.life.crickets();
   }
 
   pause(): void { void this.context?.suspend(); }
 
   mute(on: boolean): void {
     this.muted = on;
-    if (this.context) this.master.gain.setTargetAtTime(on ? 0 : 0.8, this.context.currentTime, 0.05);
+    if (this.context) this.master.gain.setTargetAtTime(on ? 0 : full, this.context.currentTime, 0.05);
   }
 
   update(seconds: number, world: World, yaw: number): void {
     if (!this.context || this.context.state !== 'running') return;
-    const { hunter, animals, wind, clock } = world;
+    const { hunter, wind, clock } = world;
     const now = this.context.currentTime;
-    this.wind.gain.gain.setTargetAtTime(0.015 + wind.speed * 0.011, now, 0.6);
-    this.rain.gain.setTargetAtTime(world.weather.rain * 0.1, now, 0.8);
-    this.wind.tone.frequency.setTargetAtTime(260 + wind.speed * 70, now, 0.6);
+    const under = underTrees(hunter.x, hunter.z);
+    // Wind sighs lower and louder up in the pines.
+    this.wind.gain.gain.setTargetAtTime((0.013 + wind.speed * 0.01) * (1 + under * 0.5), now, 0.6);
+    this.rain.gain.setTargetAtTime(world.weather.rain * 0.06, now, 0.8);
+    this.wind.tone.frequency.setTargetAtTime((260 + wind.speed * 70) * (1 + under * 0.7), now, 0.6);
 
     this.walked += hunter.speed * seconds;
     if (this.walked > (hunter.running ? 1.5 : hunter.crouched ? 0.6 : 0.8)) {
       this.walked = 0;
-      const loud = hunter.running ? 0.3 : hunter.crouched ? 0.045 : 0.13;
-      this.burst(loud, 420, 0.09);
+      const loud = hunter.running ? 0.55 : hunter.crouched ? 0.11 : 0.27;
+      // What is underfoot: water, mud, needles or meadow.
+      if (inWater(hunter.x, hunter.z)) { this.burst(loud * 1.5, 900, 0.16); this.burst(loud * 1.1, 2600, 0.22, 0, 0.05); }
+      else if (byWater(hunter.x, hunter.z)) { this.burst(loud * 1.1, 260, 0.12); this.burst(loud * 0.4, 1100, 0.06, 0, 0.08); }
+      else if (under > 0.5) this.burst(loud * 0.8, 230, 0.11);
+      else this.burst(loud, 420, 0.09);
       if (hunter.inTallGrass) this.burst(loud * 0.6, 3200, 0.16);
       if (hunter.onBrush) for (let i = 0; i < 3; i++) this.burst(loud * 0.9, 1800 + i * 900, 0.03, 0, i * 0.035);
     }
@@ -135,18 +179,39 @@ export class Sound {
       if (warm > 0) this.burst(warm * (0.05 + Math.random() * 0.12), 1500 + Math.random() * 2500, 0.03, Math.sin(turn(directionTo(hunter, camp.fire), facing)));
     }
 
-    this.hush = Math.max(0, this.hush - seconds);
-    this.nextBird -= this.hush > 0 || world.weather.rain > 0.3 ? 0 : seconds;
+    // The nearer stream, louder as you come to it.
+    const stream = hunter.z > 230 ? { x: hunter.x, z: brookAt(hunter.x) } : { x: hunter.x, z: creekAt(hunter.x) };
+    const flow = clamp(1 - (hunter.z > 230 ? toBrook(hunter.x, hunter.z) : distance(hunter, stream)) / 45, 0, 1) ** 2;
+    this.water.gain.gain.setTargetAtTime(flow * 0.11, now, 0.3);
+    this.water.pan.pan.setTargetAtTime(Math.sin(turn(directionTo(hunter, stream), facing)) * 0.7 * (1 - flow * 0.6), now, 0.2);
+
+    const { singing } = world.quiet;
+    const { rain } = world.weather;
+    const night = clock.hour > 20.3 || clock.hour < 4.7;
+    this.crickets.gain.setTargetAtTime(night && singing && rain < 0.2 ? 0.011 * (1 - under * 0.5) : 0, now, singing ? 2.5 : 0.25);
+
+    // Birds stop at once when something is wrong. That silence is worth listening for.
+    if (!singing) { this.nextBird = Math.max(this.nextBird, 1.5); this.nextNight = Math.max(this.nextNight, 4); }
+    this.nextBird -= singing && !night ? seconds : 0;
     if (this.nextBird <= 0) {
-      this.nextBird = 2 + Math.random() * 7;
-      // Birds go quiet at night, and while something is running.
-      if (!clock.isNight && !animals.some((a) => a.mood === 'fleeing' && distance(hunter, a) < voices[a.species.kind].carries * 2)) this.bird();
+      const chorus = clock.hour < 8.5 ? 0.4 : clock.hour > 18 ? 0.65 : 1;
+      this.nextBird = (1.2 + Math.random() * 6) * chorus;
+      this.life.sing(under * (1 - gladeAt(hunter.x, hunter.z) * 0.4) > 0.4 ? 'forest' : 'meadow');
     }
+    this.nextNight -= singing && night && rain < 0.2 ? seconds : 0;
+    if (this.nextNight <= 0) {
+      this.nextNight = 9 + Math.random() * 20;
+      if (flow > 0.05 && Math.random() < 0.65) this.life.frogs(0.4 + flow);
+      else this.life.owl();
+    }
+    this.nextThunder -= rain > 0.7 ? seconds : 0;
+    if (this.nextThunder <= 0) { this.nextThunder = 25 + Math.random() * 55; this.life.thunder(this.hiss); }
   }
 
   private burst(loud: number, tone: number, length: number, side = 0, after = 0, narrow = 1): void {
     const c = this.context!;
-    const at = c.currentTime + after;
+    // A moment ahead, so the sharp start is never cut off.
+    const at = c.currentTime + 0.012 + after;
     const source = c.createBufferSource();
     source.buffer = this.hiss;
     const filter = c.createBiquadFilter();
@@ -193,32 +258,10 @@ export class Sound {
 
   /** A crack, a boom that rolls back off the hills, and then the bolt being worked. */
   private shot(): void {
-    this.hush = 40;
-    this.burst(1.6, 1500, 0.09);
-    this.burst(1.8, 110, 0.55);
+    this.burst(2.2, 1500, 0.09);
+    this.burst(5.5, 130, 0.6);
     for (const [after, loud, side] of [[0.35, 0.35, -0.7], [0.62, 0.24, 0.6], [1.05, 0.14, -0.2]] as const) this.burst(loud, 150, 0.7, side, after);
     const { boltSeconds } = tuning.rifle;
     for (const [at, tone] of [[0.25, 2400], [0.42, 1700], [0.7, 1500], [0.88, 2600]] as const) this.burst(0.16, tone, 0.04, 0.2, at * boltSeconds);
-  }
-
-  private bird(): void {
-    const c = this.context!;
-    const high = 2300 + Math.random() * 1900;
-    const pan = c.createStereoPanner();
-    pan.pan.value = Math.random() * 1.6 - 0.8;
-    pan.connect(this.master);
-    for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) {
-      const at = c.currentTime + i * 0.13;
-      const voice = c.createOscillator();
-      voice.frequency.setValueAtTime(high, at);
-      voice.frequency.exponentialRampToValueAtTime(high * (i % 2 ? 0.8 : 1.22), at + 0.08);
-      const gain = c.createGain();
-      gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(0.018 + Math.random() * 0.015, at + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.1);
-      voice.connect(gain).connect(pan);
-      voice.start(at);
-      voice.stop(at + 0.12);
-    }
   }
 }

@@ -11,6 +11,7 @@ import { camp, groundAt, spots } from './meadow';
 import { Pack } from './pack';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
 import { cubHome, homes, motherHome, moveIn } from './residents';
+import { Quiet } from './quiet';
 import { Rifle, rifleLift } from './rifle';
 import { Signs } from './signs';
 import { Skunk } from './skunk';
@@ -58,6 +59,7 @@ export class World {
   readonly clock: Clock;
   readonly wind: Wind;
   readonly weather: Weather;
+  readonly quiet = new Quiet();
   readonly hunter = new Hunter(start.x, start.z);
   /** Everything alive or dead in the meadow. */
   readonly animals: Animal[] = [];
@@ -121,6 +123,7 @@ export class World {
       this.hunter.tick(step, steps, this.weather.rain);
       if (this.hunter.cracked) this.happenings.push({ what: 'cracked' });
       this.advance(step, true);
+      this.quiet.tick(step, this.hunter, this.animals, this.weather.rain);
       if (this.mode === 'hunt') this.hunt(step, actions);
     }
   }
@@ -297,6 +300,7 @@ export class World {
 
   /** The bullet leaves, and everything for a long way round hears it. */
   private fire(yaw: number, pitch: number): void {
+    this.quiet.shot();
     this.launch(tuning.rifle.speed, yaw, pitch + rifleLift, true);
     for (const animal of this.animals) {
       const away = distance(animal, this.hunter);

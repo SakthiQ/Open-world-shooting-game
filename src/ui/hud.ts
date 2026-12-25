@@ -52,6 +52,7 @@ export class Hud {
   private stage = 0;
   private haze = 0;
   private saidRain = false;
+  private saidQuiet = false;
   /** Seconds since you last fired. One message then covers everything that ran. */
   private shotAgo = Infinity;
   /** How red the edges still are from the last swipe. */
@@ -87,6 +88,7 @@ export class Hud {
     const away = distance(hunter, deer);
 
     if (world.weather.rain > 0.3 && !this.saidRain) { this.saidRain = true; this.toast('Rain hides your steps and your scent, but it washes tracks away'); }
+    if (world.quiet.bear && hunting && !this.saidQuiet && this.shotAgo > 45 && world.weather.rain < 0.3) { this.saidQuiet = true; this.toast('The birds have gone quiet. A bear is somewhere close.'); }
     this.shotAgo = world.happenings.some((h) => h.what === 'fired') ? 0 : this.shotAgo + seconds;
     if (this.shotAgo === 0) this.toast('Everything close by heard that');
     for (const animal of world.animals) {

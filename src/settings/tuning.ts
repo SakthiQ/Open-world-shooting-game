@@ -43,6 +43,12 @@ export const tuning = {
     washes: 12,
   },
 
+  /** When the birds stop singing, and how many seconds they wait before they start again. */
+  quiet: { bearWithin: 75, fleeingWithin: 60, rain: 0.3, settles: 7, afterShot: 40 },
+
+  /** Mist lies thickest around this hour, and is gone this many hours either side of it. Some mornings have more than others. */
+  mist: { hour: 6.2, lasts: 2.6 },
+
   hunter: {
     crouchSpeed: 1.2,
     walkSpeed: 1.8,
