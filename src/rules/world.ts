@@ -1,20 +1,18 @@
 import { tuning } from '../settings/tuning';
 import type { Animal, AnimalSound } from './animal';
-import { Bear, Cub } from './bear';
 import { pierce, type Organ, type Vec } from './body';
 import { Bow, fly, hasLanded, sightLift, type Arrow } from './bow';
 import { Clock, type Mode } from './clock';
 import { Deer } from './deer';
 import { Focus } from './focus';
 import { Hunter, type Steps } from './hunter';
-import { distance, mix, randomFrom } from './maths';
-import { dens, groundAt, oldPines, spots, warrens } from './meadow';
+import { distance, randomFrom } from './maths';
+import { groundAt, spots } from './meadow';
 import { Pack } from './pack';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
-import { Rabbit } from './rabbit';
+import { cubHome, homes, motherHome, moveIn } from './residents';
 import { Signs } from './signs';
 import { Skunk } from './skunk';
-import { Squirrel } from './squirrel';
 import { Wind } from './wind';
 
 const step = 1 / 60;
@@ -49,8 +47,6 @@ export class World {
   readonly hunter = new Hunter(start.x, start.z);
   /** Everything alive or dead in the meadow. */
   readonly animals: Animal[] = [];
-  /** The deer is in every mode, and the stalk test is about it alone. */
-  readonly deer: Deer;
   readonly signs = new Signs();
   readonly focus = new Focus();
   readonly bow = new Bow();
@@ -64,28 +60,35 @@ export class World {
   harvesting = 0;
   /** True from the moment your health runs out until you wake. Nothing moves meanwhile. */
   beaten = false;
+  /** How many nights you have slept through. */
+  nights = 0;
   private owed = 0;
   private readonly random: () => number;
 
-  constructor(seed = 1, readonly mode: Mode = 'stalk', readonly pack = new Pack()) {
+  constructor(
+    readonly seed = 1, readonly mode: Mode = 'stalk', readonly pack = new Pack(),
+    /** False when a save is about to be put back, which has its own past. */
+    lived = true,
+  ) {
     this.random = randomFrom(seed);
     this.wind = new Wind(1 + this.random() * 40);
-    const home = spots.find((s) => s.need === 'food')!;
-    this.deer = new Deer(home.x, home.z, this.random, mode === 'hunt' ? mix(...tuning.deer.sizes, this.random()) : 1);
-    this.animals.push(this.deer);
-    // Everything but the deer has its own luck, so adding one never changes the others.
     if (mode === 'hunt') {
-      const luck = (i: number): (() => number) => randomFrom(seed * 7919 + i);
-      warrens.forEach((home, i) => this.animals.push(new Rabbit(home, luck(i + 1))));
-      oldPines.forEach((home, i) => this.animals.push(new Squirrel(home, luck(i + 11))));
-      dens.forEach((home, i) => this.animals.push(new Skunk(home, luck(i + 21))));
-      const mother = new Bear('mother', luck(32));
-      this.animals.push(new Bear('old', luck(31)), mother, new Cub(mother, luck(33)));
+      // Everything but the deer has its own luck, so adding one never changes the others.
+      for (const home of homes) this.animals.push(moveIn(home, home === 0 ? this.random : this.luckFor(home), this.animals));
+    } else {
+      const { x, z } = spots.find((s) => s.need === 'food')!;
+      this.animals.push(new Deer(x, z, this.random));
     }
     this.clock = new Clock(mode, mode === 'hunt' ? tuning.clock.startHour - 24 : undefined);
     // The animals have already lived a day here, so there are tracks to find.
-    if (mode === 'hunt') while (this.clock.total < tuning.clock.startHour) this.advance(1 / 10, false);
+    if (mode === 'hunt' && lived) while (this.clock.total < tuning.clock.startHour) this.advance(1 / 10, false);
   }
+
+  /** The deer is in every mode, and the stalk test is about it alone. */
+  get deer(): Deer { return this.animals.find((a) => a instanceof Deer)!; }
+
+  /** New luck each night, so whoever moves in is never a copy of the one before. */
+  private luckFor(home: number): () => number { return randomFrom(this.seed * 7919 + home + this.nights * 1000); }
 
   /** Advances by real time, in small equal steps so speed never changes the outcome. */
   tick(seconds: number, steps: Steps, actions: Actions = idle): void {
@@ -100,24 +103,53 @@ export class World {
     }
   }
 
+  /** Sells today's pelts and sleeps until dawn. The same meadow carries on, and so does what it remembers. */
+  sleep(): { pelts: number; worth: number } {
+    const sold = { pelts: this.pack.carried.length, worth: this.pack.carriedWorth };
+    this.pack.bringBack();
+    this.untilMorning();
+    return sold;
+  }
+
   /**
    * After losing all your health, you wake in a safe place the next morning.
    * The day and today's pelts are gone. The valley, and what it remembers, is not.
    */
   wake(): { pelts: number; worth: number } {
-    const { hunter, bow } = this;
     const lost = this.pack.lose();
+    this.untilMorning();
+    return lost;
+  }
+
+  private untilMorning(): void {
+    const { hunter, bow } = this;
     this.beaten = false;
-    this.owed = 0;
+    this.owed = this.harvesting = 0;
+    this.happenings = [];
+    this.calls = [];
+    this.arrows.length = 0;
+    this.nights++;
+    this.renew();
     this.skip(((tuning.clock.startHour - this.clock.hour + 24) % 24) || 24);
     hunter.x = start.x;
     hunter.z = start.z;
     hunter.sprayed = 0;
     hunter.health.rest();
     bow.arrows = Math.max(bow.arrows, tuning.bow.arrows);
-    // Whatever you had wounded got away.
-    for (const { hunt } of this.animals) if (hunt.sinceHit !== undefined && !hunt.taken) { hunt.lost = true; delete hunt.sinceHit; }
-    return lost;
+  }
+
+  /** Overnight, small wounds mend, and another animal moves in wherever one died or was dying. */
+  private renew(): void {
+    const before = new Map(this.animals.map((a) => [a.homeNumber, a]));
+    this.animals.length = 0;
+    for (const home of homes) {
+      const was = before.get(home);
+      // A cub belongs to its own mother, so they leave together.
+      const orphan = home === cubHome && before.get(motherHome) !== this.animals.find((a) => a.homeNumber === motherHome);
+      if (was?.life === 'well' && !orphan) { was.heal(); this.animals.push(was); continue; }
+      if (was) this.signs.forget(was);
+      this.animals.push(moveIn(home, this.luckFor(home), this.animals));
+    }
   }
 
   /** Jumps ahead for testing. The animals cannot notice the hunter while time is skipped. */

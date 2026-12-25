@@ -39,6 +39,9 @@ export const tuning = {
   },
 
   /** Your health. A night's sleep restores all of it. */
+  /** Seconds of play between saves. Pausing, sleeping, taking a pelt and closing the tab save too. */
+  save: { every: 20 },
+
   health: {
     full: 100,
     /** What one bandage restores, how many you set out with, and how long you must stand still to put one on. */

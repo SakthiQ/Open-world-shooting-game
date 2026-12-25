@@ -31,6 +31,8 @@ export abstract class Roamer extends Animal {
     super(species, at.x, at.z, random, size);
   }
 
+  get places(): readonly Spot[] { return this.routine.spots; }
+
   protected override distracted(): void { this.wander = undefined; }
 
   protected override scared(cause: Cause): void {

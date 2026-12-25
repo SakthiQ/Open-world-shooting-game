@@ -48,8 +48,10 @@ export abstract class Animal {
   /** What gave the hunter away most recently. */
   lastCause: Cause = 'sight';
   sounds: AnimalSound[] = [];
+  /** Which home in the meadow is its own. When it is gone, another animal takes it. */
+  homeNumber = 0;
   /** The hunt for this one animal, kept by the world. */
-  readonly hunt: { sinceHit?: number; lost: boolean; diedAt?: number; taken: boolean } = { lost: false, taken: false };
+  hunt: { sinceHit?: number; lost: boolean; diedAt?: number; taken: boolean } = { lost: false, taken: false };
 
   private readonly ways: Species['ways'];
   private breathIn = 0;
@@ -196,6 +198,15 @@ export abstract class Animal {
     this.mood = 'fleeing';
     this.awareness = this.ways.fleeAt;
     this.runFrom(from);
+  }
+
+  /** A night's rest mends a wound it was going to survive. It does not mend what it remembers. */
+  heal(): void {
+    this.hits.length = 0;
+    this.bleeding = undefined;
+    this.survives = undefined;
+    this.wary = 1;
+    this.hunt = { lost: false, taken: false };
   }
 
   protected die(): void {

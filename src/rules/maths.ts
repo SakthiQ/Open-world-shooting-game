@@ -26,15 +26,17 @@ export const turnTowards = (from: number, to: number, most: number): number =>
   from + clamp(turn(from, to), -most, most);
 
 /** Repeatable random numbers, so a test always plays out the same way. */
-export function randomFrom(seed: number): () => number {
+export interface Luck { (): number; /** Starting again from this gives the same numbers from here on. */ readonly state: number }
+export function randomFrom(seed: number): Luck {
   let s = seed >>> 0;
-  return () => {
+  const next = (): number => {
     s = (s + 0x6d2b79f5) >>> 0;
     let t = s;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  return Object.defineProperty(next, 'state', { get: () => s }) as Luck;
 }
 
 function lattice(x: number, z: number): number {

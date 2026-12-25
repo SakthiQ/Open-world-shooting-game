@@ -24,7 +24,8 @@ export class Menu {
   private readonly dialog = find<HTMLDialogElement>('#menu');
   private readonly play = find<HTMLButtonElement>('#play');
   private readonly goal = find('#goal');
-  private started: Mode | undefined;
+  /** What you can go back to. */
+  private readonly going = new Set<Mode>();
 
   constructor() {
     const sound = find<HTMLInputElement>('#soundOn');
@@ -47,12 +48,15 @@ export class Menu {
     this.play.addEventListener('click', () => this.close());
     this.dialog.addEventListener('cancel', (e) => {
       e.preventDefault();
-      if (this.started) this.close();
+      if (this.going.has(this.choices.mode)) this.close();
     });
     find<HTMLElement>('#noKeyboard').hidden = matchMedia('(any-pointer: fine)').matches;
   }
 
   get isOpen(): boolean { return this.dialog.open; }
+
+  /** There is a hunt from last time to go back to. */
+  welcomeBack(): void { this.going.add('hunt'); }
 
   open(): void {
     if (this.dialog.open) return;
@@ -64,19 +68,21 @@ export class Menu {
   /** The words that depend on what is being played. */
   private describe(): void {
     const { mode } = this.choices;
-    const paused = this.started === mode;
+    const paused = this.going.has(mode);
     this.goal.textContent = paused ? mode === 'hunt' ? 'Paused. The meadow is waiting where you left it.' : 'Paused. The deer is waiting where you left it.'
       : mode === 'hunt' ? 'Track an animal, get close, and make one clean shot. Give skunks and bears plenty of room.'
         : 'Get within 10 metres of the deer without scaring it. You have no weapon, only patience.';
     find('#advice').textContent = mode === 'hunt'
       ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres for a deer and 12 for anything small. Aim just behind the front leg.'
       : 'It can see, hear and smell you. Crouch in the tall grass, move slowly, and keep the wind in your face.';
-    this.play.textContent = paused ? (mode === 'hunt' ? 'Keep hunting' : 'Keep stalking') : this.started ? 'Start again' : 'Enter the meadow';
+    this.play.textContent = paused ? (mode === 'hunt' ? 'Keep hunting' : 'Keep stalking') : 'Enter the meadow';
     for (const part of document.querySelectorAll<HTMLElement>('[data-hunt]')) part.hidden = mode !== 'hunt';
   }
 
   private close(): void {
-    this.started = this.choices.mode;
+    // A hunt waits for you. A stalk test does not.
+    this.going.delete('stalk');
+    this.going.add(this.choices.mode);
     this.dialog.close();
     this.onPlay();
   }

@@ -89,6 +89,9 @@ export class Signs {
     });
   }
 
+  /** Its old tracks stay, but it will leave no more. */
+  forget(walker: Walker): void { this.trails.delete(walker); }
+
   /** A pool where it lay or fell. */
   pool(at: Point, now: number, organ: Organ, random: () => number): void {
     for (let i = 0; i < 4; i++) {
