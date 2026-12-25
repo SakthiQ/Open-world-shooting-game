@@ -179,6 +179,8 @@ export function keepClear(p: Point, body: number, towards: Point): void {
     const gap = o.radius + body;
     const dx = p.x - o.x;
     const dz = p.z - o.z;
+    // Nearly everything is nowhere near, and this is much quicker than measuring.
+    if (dx >= gap || dx <= -gap || dz >= gap || dz <= -gap) continue;
     const d = Math.hypot(dx, dz);
     if (d >= gap) continue;
     const nx = d > 0.001 ? dx / d : 1;
