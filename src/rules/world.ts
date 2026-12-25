@@ -14,6 +14,7 @@ import { cubHome, homes, motherHome, moveIn } from './residents';
 import { Rifle, rifleLift } from './rifle';
 import { Signs } from './signs';
 import { Skunk } from './skunk';
+import { Weather } from './weather';
 import { Wind } from './wind';
 
 const step = 1 / 60;
@@ -56,6 +57,7 @@ const { start } = camp;
 export class World {
   readonly clock: Clock;
   readonly wind: Wind;
+  readonly weather: Weather;
   readonly hunter = new Hunter(start.x, start.z);
   /** Everything alive or dead in the meadow. */
   readonly animals: Animal[] = [];
@@ -90,6 +92,7 @@ export class World {
   ) {
     this.random = randomFrom(seed);
     this.wind = new Wind(1 + this.random() * 40);
+    this.weather = new Weather(seed, mode === 'hunt');
     if (mode === 'hunt') {
       // Everything but the deer has its own luck, so adding one never changes the others.
       for (const home of homes) this.animals.push(moveIn(home, home === 0 ? this.random : this.luckFor(home), this.animals));
@@ -115,7 +118,7 @@ export class World {
     this.owed += Math.min(seconds, 0.25);
     while (this.owed >= step && !this.beaten && !this.happenings.some((h) => h.what === 'slept')) {
       this.owed -= step;
-      this.hunter.tick(step, steps);
+      this.hunter.tick(step, steps, this.weather.rain);
       if (this.hunter.cracked) this.happenings.push({ what: 'cracked' });
       this.advance(step, true);
       if (this.mode === 'hunt') this.hunt(step, actions);
@@ -199,6 +202,9 @@ export class World {
   private advance(seconds: number, noticed: boolean, everyone = true): void {
     this.clock.tick(seconds);
     this.wind.tick(seconds);
+    this.weather.tick(this.clock.total);
+    this.wind.rain = this.weather.rain;
+    if (this.weather.rain > 0) this.signs.wash((seconds / this.clock.hourSeconds) * this.weather.rain);
     const around = { hour: this.clock.hour, night: this.clock.isNight, wind: this.wind, hourSeconds: this.clock.hourSeconds };
     for (const animal of this.animals) {
       const { life } = animal;

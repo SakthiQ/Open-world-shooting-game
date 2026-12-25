@@ -29,6 +29,20 @@ export const tuning = {
 
   wind: { slowest: 1, fastest: 7, shiftSeconds: 70 },
 
+  rain: {
+    /** How slowly the weather changes. A bigger number makes both showers and dry spells longer. */
+    spellHours: 2.8,
+    /** How far through a change in the weather clouds gather, and rain falls. */
+    gathers: [0.66, 0.78],
+    falls: [0.78, 0.86],
+    /** It never rains before this hour of the first day. */
+    dryUntil: 8.5,
+    /** In full rain: how far you are heard and smelled, as a share of usual, and how much faster tracks fade. */
+    heard: 0.5,
+    smelled: 0.4,
+    washes: 12,
+  },
+
   hunter: {
     crouchSpeed: 1.2,
     walkSpeed: 1.8,

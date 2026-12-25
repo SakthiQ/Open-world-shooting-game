@@ -7,6 +7,8 @@ export class Wind {
   direction = 0;
   /** Metres per second. */
   speed = 0;
+  /** How hard it is raining, from 0 to 1. */
+  rain = 0;
 
   constructor(seed = 0) {
     this.time = seed * 1000;

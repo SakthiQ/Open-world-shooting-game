@@ -100,11 +100,11 @@ describe('saving', () => {
 
     const again = reopened(world);
     expect(everyone(again)).toEqual(everyone(world));
+    expect(again.signs.list.filter((s) => s.kind === 'blood').length).toBeGreaterThan(0);
     for (const w of [world, again]) { play(w, 40, { x: 0.3, z: 1, run: false, crouch: false }); w.skip(6); play(w, 5); }
     expect(everyone(again)).toEqual(everyone(world));
     expect({ ...again.hunter }).toEqual({ ...world.hunter });
     expect([again.clock.total, again.wind.direction, again.pack, again.bow, again.arrows.length]).toEqual([world.clock.total, world.wind.direction, world.pack, world.bow, world.arrows.length]);
-    expect(again.signs.list.filter((s) => s.kind === 'blood').length).toBeGreaterThan(0);
     for (const w of [world, again]) w.sleep();
     expect(everyone(again)).toEqual(everyone(world));
   });

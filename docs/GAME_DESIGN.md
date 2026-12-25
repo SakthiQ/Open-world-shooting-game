@@ -332,6 +332,19 @@ At zero health you wake at 5:30 the next morning with full health. You lose the 
 | Size | Old bear 1.0 to 1.3, mother 0.86 to 0.98 |
 | Bandages | 3 to start each day, 3 seconds standing still for each |
 
+### Rain
+
+Rain falls on most days, but only about a seventh of the time. Most showers last 1 to 5 game hours, which is 2 to 10 real minutes. Clouds gather first, so you can see one coming. The first morning is always dry.
+
+| In full rain | Compared with dry weather |
+| --- | --- |
+| Heard from | Half as far. A gunshot is still heard as far as ever |
+| Smelled from | 40% as far |
+| Tracks, blood and droppings | Fade 12 times faster |
+| Birds | Silent |
+
+Rain is the time to get close, and the wrong time to follow a wounded animal slowly.
+
 ### The forest
 
 The forest is a circle 320 metres across, joined to the north side of the meadow. You walk in without a loading screen.

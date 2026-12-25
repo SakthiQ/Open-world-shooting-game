@@ -1,6 +1,6 @@
 import {
   ACESFilmicToneMapping, Color, DirectionalLight, FogExp2, HemisphereLight,
-  PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
+  PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type BufferGeometry, type Mesh, type MeshLambertMaterial,
 } from 'three';
 import { tuning } from '../settings/tuning';
 import { qualities, type Quality } from '../settings/quality';
@@ -20,6 +20,7 @@ import { Marks } from './marks';
 import type { Models } from './models';
 import { Pollen } from './pollen';
 import { makeScenery } from './scenery';
+import { Rain } from './rain';
 import { RifleHands } from './rifleHands';
 import { Sky } from './sky';
 import { Woods } from './woods';
@@ -51,6 +52,10 @@ export class View {
   private readonly camp: Camp;
   private readonly woods = new Woods();
   private shade = 0;
+  private readonly rain = new Rain(this.daylight);
+  private readonly ground: Mesh<BufferGeometry, MeshLambertMaterial>;
+  /** The ground darkens as it gets wet, and dries slowly. */
+  private wet = 0;
   private low = false;
   private readonly sky: Sky;
   private readonly grass: Grass;
@@ -85,8 +90,9 @@ export class View {
     shadow.bias = -0.0006;
     shadow.normalBias = 0.08;
 
+    this.ground = makeGround(this.grass.material.uniforms.reach as { value: number });
     this.scene.add(
-      this.sky.mesh, makeGround(this.grass.material.uniforms.reach as { value: number }), makeCreek(), makeBrook(), makeScenery(), this.woods.group, this.grass.group,
+      this.rain.lines, this.sky.mesh, this.ground, makeCreek(), makeBrook(), makeScenery(), this.woods.group, this.grass.group,
       this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camp.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
     );
     this.setQuality(quality);
@@ -115,7 +121,11 @@ export class View {
     const { hunter, clock, wind } = world;
     const under = underTrees(hunter.x, hunter.z) * (1 - gladeAt(hunter.x, hunter.z));
     this.shade += (under - this.shade) * (1 - Math.exp(-seconds * 1.2));
-    this.daylight.update(clock.hour, this.shade);
+    const { rain, cloud } = world.weather;
+    this.daylight.update(clock.hour, this.shade, cloud, rain);
+    this.wet += (rain - this.wet) * (1 - Math.exp(-seconds * (rain > this.wet ? 0.25 : 0.02)));
+    this.ground.material.color.setScalar(1 - this.wet * 0.3);
+    this.rain.update(seconds, rain, wind, this.low, this.shade, this.daylight.darkness);
     this.woods.update(hunter, this.low);
     const light = this.daylight;
 
@@ -154,7 +164,7 @@ export class View {
     this.marks.plain.visible = hunting;
     this.marks.update(seconds, world, light);
     this.arrows.update(world.arrows);
-    this.camp.update(seconds, wind, light.horizon, light.darkness);
+    this.camp.update(seconds, wind, light.horizon, light.darkness, rain);
     // Out of the way while looking closer.
     if (this.weapon !== world.weapon) { this.weapon = world.weapon; this.rifle.takeOut(); }
     // While paused, the last moment stays as it was, and must not fire again.

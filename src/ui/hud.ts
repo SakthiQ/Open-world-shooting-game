@@ -51,6 +51,7 @@ export class Hud {
   /** How far a skunk's warning had gone a moment ago. */
   private stage = 0;
   private haze = 0;
+  private saidRain = false;
   /** Seconds since you last fired. One message then covers everything that ran. */
   private shotAgo = Infinity;
   /** How red the edges still are from the last swipe. */
@@ -85,6 +86,7 @@ export class Hud {
     const hunting = world.mode === 'hunt';
     const away = distance(hunter, deer);
 
+    if (world.weather.rain > 0.3 && !this.saidRain) { this.saidRain = true; this.toast('Rain hides your steps and your scent, but it washes tracks away'); }
     this.shotAgo = world.happenings.some((h) => h.what === 'fired') ? 0 : this.shotAgo + seconds;
     if (this.shotAgo === 0) this.toast('Everything close by heard that');
     for (const animal of world.animals) {
@@ -160,7 +162,8 @@ export class Hud {
     this.wait = 0.15;
 
     const set = (part: Element, text: string): void => { if (part.textContent !== text) part.textContent = text; };
-    set(this.parts.time, `Day ${world.clock.day}, ${world.clock.label}`);
+    const { rain, cloud } = world.weather;
+    set(this.parts.time, `Day ${world.clock.day}, ${world.clock.label}${rain > 0.05 ? ', rain' : cloud > 0.4 ? ', clouds' : ''}`);
     set(this.parts.closest, hunting ? `Facing ${compassPoint(controls.gaze.yaw + Math.PI)}. ${this.campIs(hunter)}`
       : this.closest < 120 ? `Closest ${Math.round(this.closest)} m${this.reached ? `, reached ${this.reached === 1 ? 'once' : `${this.reached} times`}` : ''}` : '');
     set(this.parts.windName, wind.speed < 2.4 ? 'Light' : wind.speed < 4.6 ? 'Steady' : 'Strong');
@@ -173,7 +176,7 @@ export class Hud {
     const hidden = hunter.crouched && hunter.inTallGrass;
     set(this.parts.posture, hidden ? (hunter.moving ? `Creeping in tall ${cover}` : `Hidden in tall ${cover}`)
       : hunter.crouched ? (hunter.onBrush ? 'Creeping over dry brush' : 'Crouched in the open') : hunter.running ? `Running${brush}` : hunter.moving && hunter.onBrush ? 'Walking on dry brush' : 'Standing');
-    set(this.parts.noise, hunter.noise > 0 ? `Heard from ${hunter.noise} m` : 'Silent');
+    set(this.parts.noise, hunter.noise > 0 ? `Heard from ${Math.round(hunter.noise)} m` : 'Silent');
 
     this.parts.range.hidden = !inSight;
     if (inSight) set(this.parts.range, `${inSight.species.short}, ${Math.round(distance(hunter, inSight))} m`);

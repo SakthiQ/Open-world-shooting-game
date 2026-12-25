@@ -29,6 +29,7 @@ interface Trail { walked: number; side: number; bled: number; bledSoFar: number;
 /** Everything the animals leave behind. */
 export class Signs {
   list: Sign[] = [];
+  private soaked = 0;
   private readonly trails = new Map<Walker, Trail>();
 
   tick(hours: number, now: number, walker: Walker, random: () => number): void {
@@ -86,6 +87,15 @@ export class Signs {
       kind: 'blood', organ, heading: walker.heading, at: now, lasts: signs.groundHours,
       x: walker.x + (random() - 0.5) * 0.35, z: walker.z + (random() - 0.5) * 0.35, spread: 0.7 + random() * 0.6,
     });
+  }
+
+  /** Rain uses up what is left of every track, faster than time alone. */
+  wash(hours: number): void {
+    this.soaked += hours * (tuning.rain.washes - 1);
+    // Going through them all is only worth it now and then.
+    if (this.soaked < 0.1) return;
+    for (const s of this.list) s.lasts -= this.soaked;
+    this.soaked = 0;
   }
 
   /** Its old tracks stay, but it will leave no more. */
