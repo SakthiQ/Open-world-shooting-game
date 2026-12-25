@@ -426,6 +426,20 @@ Weapons run from the first spear to the rifles of 1908. Newer usually means long
 
 **Condition matters.** Mud, rain and use wear a weapon down. Below 50% condition it loses accuracy, and guns can misfire. Cleaning it by the campfire takes a short, calm scene.
 
+### The scoped rifle so far
+
+Until there is a trading post, a trader stops by camp each morning. He sells the scoped bolt-action for $35 with 10 cartridges, and 10 more for $0.50.
+
+| Item | Rifle |
+| --- | --- |
+| Holds | 5 cartridges |
+| Working the bolt, loading one cartridge | 1.4 seconds, 0.7 seconds |
+| Sighted at | 100 m |
+| Aim wanders at 100 m, once settled for 1.5 seconds | 6 cm crouched, 16 cm standing, over 1 m walking |
+| Fired without the scope | Wanders nearly 2 m at 100 m |
+
+A bow leaves the herd where it is. A shot sends everything within 300 metres running, and the ones that remember will count it as a scare. Birds stay silent for 40 seconds. Being two classes too strong, it costs a rabbit, squirrel or skunk pelt one star.
+
 ## Crafting and building new weapons
 
 Players build weapons from parts, and the parts decide the stats. That gives many combinations from a small set of models.

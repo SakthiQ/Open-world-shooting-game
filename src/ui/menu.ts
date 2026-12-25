@@ -93,7 +93,7 @@ export class Menu {
       : mode === 'hunt' ? 'Track an animal, get close, and make one clean shot. Give skunks and bears plenty of room.'
         : 'Get within 10 metres of the deer without scaring it. You have no weapon, only patience.';
     find('#advice').textContent = mode === 'hunt'
-      ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres for a deer and 12 for anything small. Aim just behind the front leg. Carry pelts back to camp and sleep to sell them.'
+      ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres for a deer and 12 for anything small. Aim just behind the front leg. Carry pelts back to camp and sleep to sell them. A trader stops there each morning.'
       : 'It can see, hear and smell you. Crouch in the tall grass, move slowly, and keep the wind in your face.';
     this.play.textContent = paused ? (mode === 'hunt' ? 'Keep hunting' : 'Keep stalking') : 'Enter the meadow';
     this.ask(false);

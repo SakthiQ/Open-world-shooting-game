@@ -11,14 +11,20 @@ import { camp, groundAt, spots } from './meadow';
 import { Pack } from './pack';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
 import { cubHome, homes, motherHome, moveIn } from './residents';
+import { Rifle, rifleLift } from './rifle';
 import { Signs } from './signs';
 import { Skunk } from './skunk';
 import { Wind } from './wind';
 
 const step = 1 / 60;
 const arrowStep = 1 / 480;
+/** Short enough that a bullet never skips through a tree. */
+const bulletStep = 1 / 3200;
 /** While time is skipped, small animals take this many steps in one. Nobody is there to see, and it keeps nights short. */
 const asleepEvery = 3;
+
+export type Weapon = 'bow' | 'rifle';
+export type Ware = 'rifle' | 'cartridges';
 
 /** What the player is doing with their hands and eyes. */
 export interface Actions {
@@ -27,13 +33,18 @@ export interface Actions {
   focus: boolean;
   use: boolean;
   bandage: boolean;
+  /** Looking through the scope. */
+  aim?: boolean;
+  load?: boolean;
+  /** Which weapon they reached for just now. */
+  weapon?: Weapon | undefined;
   /** Where they look, including any unsteadiness. */
   yaw: number;
   pitch: number;
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, bandage: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked' | 'fired' | 'empty' | 'loaded' | 'swapped';
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
@@ -51,6 +62,8 @@ export class World {
   readonly signs = new Signs();
   readonly focus = new Focus();
   readonly bow = new Bow();
+  readonly rifle = new Rifle();
+  weapon: Weapon = 'bow';
   readonly arrows: Arrow[] = [];
   /** What happened during the last tick. */
   happenings: Happening[] = [];
@@ -125,6 +138,19 @@ export class World {
     const lost = this.pack.lose();
     this.untilMorning();
     return lost;
+  }
+
+  /** Buys from the trader who stops by camp each morning. False if you cannot. */
+  buy(ware: Ware): boolean {
+    const { prices } = tuning;
+    if (ware === 'rifle') {
+      if (this.rifle.owned || !this.pack.spend(prices.rifle)) return false;
+      this.rifle.buy();
+      return true;
+    }
+    if (!this.rifle.owned || !this.pack.spend(prices.cartridges)) return false;
+    this.rifle.spare += prices.cartridgesEach;
+    return true;
   }
 
   /** Beside the shelter, with nothing angry nearby. */
@@ -221,12 +247,23 @@ export class World {
 
   private hunt(seconds: number, actions: Actions): void {
     const { hunter, bow } = this;
+    // Spent bullets are gone for good.
+    if (this.arrows.some((a) => a.bullet && a.state !== 'flying')) this.arrows.splice(0, this.arrows.length, ...this.arrows.filter((a) => !a.bullet || a.state === 'flying'));
     this.focus.tick(seconds, actions.focus, hunter.moving);
     const wrap = actions.bandage && !hunter.moving && hunter.health.canWrap;
     if (hunter.health.tick(seconds, wrap)) this.happenings.push({ what: 'bandaged' });
+    if (actions.weapon && actions.weapon !== this.weapon && (actions.weapon === 'bow' || this.rifle.owned)) {
+      this.weapon = actions.weapon;
+      this.happenings.push({ what: 'swapped' });
+    }
     // It takes both hands, so the bow has to come down.
-    const speed = bow.tick(seconds, actions.pull && !wrap, actions.lower || wrap);
+    const withBow = this.weapon === 'bow' && !wrap;
+    const speed = bow.tick(seconds, actions.pull && withBow, actions.lower || !withBow);
     if (speed !== undefined) this.loose(speed, actions.yaw, actions.pitch);
+    const withRifle = this.weapon === 'rifle' && !wrap;
+    const did = this.rifle.tick(seconds, actions.pull && withRifle, withRifle && Boolean(actions.aim), withRifle && Boolean(actions.load));
+    if (did) this.happenings.push({ what: did });
+    if (did === 'fired') this.fire(actions.yaw, actions.pitch);
     for (const a of this.arrows) if (a.state === 'flying') this.carry(a, seconds);
 
     for (const animal of this.animals) {
@@ -252,29 +289,45 @@ export class World {
     this.happenings.push({ what: 'slept' });
   }
 
+  /** The bullet leaves, and everything for a long way round hears it. */
+  private fire(yaw: number, pitch: number): void {
+    this.launch(tuning.rifle.speed, yaw, pitch + rifleLift, true);
+    for (const animal of this.animals) {
+      const away = distance(animal, this.hunter);
+      const heard = tuning.rifle.heard.find(([within]) => away <= within!);
+      if (heard) animal.hearShot(this.hunter, heard[1]!);
+    }
+  }
+
   private loose(speed: number, yaw: number, pitch: number): void {
+    this.launch(speed, yaw, pitch + sightLift);
+    this.happenings.push({ what: 'loose' });
+  }
+
+  private launch(speed: number, yaw: number, up: number, bullet?: true): void {
     const { hunter } = this;
-    const up = pitch + sightLift;
     const flat = Math.cos(up);
     const eye = hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye;
     this.arrows.push({
       x: hunter.x, y: groundAt(hunter.x, hunter.z) + eye - 0.06, z: hunter.z,
       vx: -Math.sin(yaw) * flat * speed, vy: Math.sin(up) * speed, vz: -Math.cos(yaw) * flat * speed,
-      state: 'flying', age: 0,
+      state: 'flying', age: 0, ...(bullet && { bullet }),
     });
-    this.happenings.push({ what: 'loose' });
   }
 
   private carry(a: Arrow, seconds: number): void {
-    for (let left = seconds; left > 0; left -= arrowStep) {
+    const step = a.bullet ? bulletStep : arrowStep;
+    for (let left = seconds; left > 0; left -= step) {
       const was = { x: a.x, y: a.y, z: a.z };
-      fly(a, arrowStep, this.wind);
-      const hit = this.firstInTheWay(was, a);
+      fly(a, step, this.wind);
+      const hit = this.firstInTheWay(was, a, a.bullet ? tuning.rifle.power : tuning.bow.power);
       if (hit) {
         const { animal } = hit;
         a.state = 'inside';
         a.hit = animal;
         animal.hunt.sinceHit ??= 0;
+        animal.hunt.power = Math.max(animal.hunt.power ?? 0, a.bullet ? tuning.rifle.power : tuning.bow.power);
+        if (a.bullet) animal.hunt.shot = true;
         animal.strike(hit.organ, this.hunter);
         this.happenings.push({ what: 'hit', to: animal });
         if (hit.bone) this.happenings.push({ what: 'bone', to: animal });
@@ -282,7 +335,7 @@ export class World {
         if (animal.life === 'dead') this.onDeath(animal);
         return;
       }
-      if (hasLanded(a) || a.age > 6) {
+      if (hasLanded(a) || a.age > (a.bullet ? 1.5 : 6)) {
         a.state = 'stuck';
         a.y = Math.max(a.y, groundAt(a.x, a.z));
         this.happenings.push({ what: 'landed' });
@@ -293,13 +346,13 @@ export class World {
   }
 
   /** The first living animal an arrow meets on one small step of its flight. */
-  private firstInTheWay(from: Vec, to: Vec): { animal: Animal; organ: Organ; at: number; bone?: true } | undefined {
+  private firstInTheWay(from: Vec, to: Vec, power: number): { animal: Animal; organ: Organ; at: number; bone?: true } | undefined {
     let first: { animal: Animal; organ: Organ; at: number; bone?: true } | undefined;
     for (const animal of this.animals) {
       if (animal.life === 'dead' || animal.spared || distance(to, animal) >= tuning.bow.checkWithin) continue;
       const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
       const way = { x: (to.x - from.x) / length, y: (to.y - from.y) / length, z: (to.z - from.z) / length };
-      const hit = pierce(animal, { ...from, y: from.y - groundAt(animal.x, animal.z) - animal.up }, way, length);
+      const hit = pierce(animal, { ...from, y: from.y - groundAt(animal.x, animal.z) - animal.up }, way, length, power);
       if (hit && (!first || hit.at < first.at)) first = { animal, ...hit };
     }
     return first;
@@ -320,7 +373,7 @@ export class World {
 
   /** The nearest arrow within reach. */
   arrowNearby(): Arrow | undefined {
-    return this.arrows.find((a) => a.state === 'stuck' && distance(a, this.hunter) < tuning.bow.pickUpWithin);
+    return this.arrows.find((a) => a.state === 'stuck' && !a.bullet && distance(a, this.hunter) < tuning.bow.pickUpWithin);
   }
 
   private pickUp(): void {
@@ -333,7 +386,7 @@ export class World {
 
   private takePelt(animal: Animal): void {
     const { hunt, species } = animal;
-    const { stars, why } = rate(animal.hits);
+    const { stars, why } = rate(animal.hits, { shot: Boolean(hunt.shot), tooStrong: (hunt.power ?? 0) - species.sizeClass });
     const worth: Worth = {
       base: species.ways.peltBase, rarity: 1, stars, size: Math.round(animal.size * 10) / 10,
       fresh: Math.round(freshness(this.clock.total - (hunt.diedAt ?? this.clock.total)) * 100) / 100,
@@ -342,7 +395,7 @@ export class World {
     this.pack.add(price(worth));
     this.harvesting = 0;
     this.harvest = { ...worth, animal: species.name, hits: [...animal.hits], why, pays: price(worth), minutes: (hunt.sinceHit ?? 0) / 60 };
-    const inside = this.arrows.filter((a) => a.hit === animal).length;
+    const inside = this.arrows.filter((a) => a.hit === animal && !a.bullet).length;
     this.bow.arrows += inside;
     this.arrows.splice(0, this.arrows.length, ...this.arrows.filter((a) => a.hit !== animal));
     if (species.pocket) this.animals.splice(this.animals.indexOf(animal), 1);

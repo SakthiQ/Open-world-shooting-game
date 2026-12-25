@@ -41,7 +41,7 @@ export class Hud {
     sign: find('#sign'), signTitle: find('#signTitle'), signDetail: find('#signDetail'),
     prompt: find<HTMLElement>('#prompt'), promptKey: find('#promptKey'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
     hurt: find<HTMLElement>('#hurt'), health: find<HTMLElement>('#health'), healthName: find('#healthName'), healthBar: find<HTMLElement>('#healthBar'), bandages: find('#bandages'), mend: find<HTMLElement>('#mend'),
-    kit: find<HTMLElement>('#kit'), stink: find<HTMLElement>('#stink'), stinkFor: find('#stinkFor'), stinkBar: find<HTMLElement>('#stinkBar'), haze: find<HTMLElement>('#haze'), arrows: find('#arrows'), pelts: find<HTMLElement>('#pelts'), focusBar: find<HTMLElement>('#focusBar'),
+    kit: find<HTMLElement>('#kit'), stink: find<HTMLElement>('#stink'), stinkFor: find('#stinkFor'), stinkBar: find<HTMLElement>('#stinkBar'), haze: find<HTMLElement>('#haze'), arrows: find('#arrows'), scope: find<HTMLElement>('#scope'), pelts: find<HTMLElement>('#pelts'), focusBar: find<HTMLElement>('#focusBar'),
   };
   private closest = Infinity;
   private reached = 0;
@@ -51,6 +51,8 @@ export class Hud {
   /** How far a skunk's warning had gone a moment ago. */
   private stage = 0;
   private haze = 0;
+  /** Seconds since you last fired. One message then covers everything that ran. */
+  private shotAgo = Infinity;
   /** How red the edges still are from the last swipe. */
   private sting = 0;
   /** What each bear was doing a moment ago. */
@@ -83,9 +85,11 @@ export class Hud {
     const hunting = world.mode === 'hunt';
     const away = distance(hunter, deer);
 
+    this.shotAgo = world.happenings.some((h) => h.what === 'fired') ? 0 : this.shotAgo + seconds;
+    if (this.shotAgo === 0) this.toast('Everything close by heard that');
     for (const animal of world.animals) {
       const running = animal.mood === 'fleeing';
-      if (running && !this.ran.has(animal) && animal.hits.length === 0 && !animal.spared && !(animal instanceof Bear && (this.stands.get(animal) ?? 'none') !== 'none') && distance(hunter, animal) < animal.species.ways.tellWithin) {
+      if (running && this.shotAgo > 1.5 && !this.ran.has(animal) && animal.hits.length === 0 && !animal.spared && !(animal instanceof Bear && (this.stands.get(animal) ?? 'none') !== 'none') && distance(hunter, animal) < animal.species.ways.tellWithin) {
         this.toast(`The ${animal.species.short.toLowerCase()} ${noticed[animal.lastCause]}`);
       }
       if (running) this.ran.add(animal);
@@ -121,6 +125,8 @@ export class Hud {
       if (what === 'swiped') { this.sting = 1; this.toast('The bear swiped you'); }
       if (what === 'dodged') this.toast('You dodged it');
       if (what === 'bone') this.toast('The shoulder bone stopped the arrow. Aim just behind the front leg.');
+      if (what === 'empty') this.toast(world.rifle.spare ? 'Empty. Hold R to load.' : 'You are out of cartridges. The trader sells them each morning.');
+      if (what === 'swapped') this.toast(world.weapon === 'rifle' ? 'Rifle' : 'Bow');
       if (what === 'bandaged') this.toast('That feels better');
     }
     this.sting = Math.max(0, this.sting - seconds / 1.2);
@@ -143,7 +149,9 @@ export class Hud {
 
     this.parts.arrow.style.transform = `rotate(${controls.gaze.yaw - wind.direction + Math.PI}rad)`;
     this.parts.edges.style.opacity = String(focusShowing);
-    this.parts.dot.style.opacity = String(Math.min(1, bow.draw * 1.6));
+    const scoped = hunting && world.weapon === 'rifle' && controls.gaze.closer;
+    this.parts.scope.hidden = !scoped;
+    this.parts.dot.style.opacity = String(world.weapon === 'rifle' ? 0 : Math.min(1, bow.draw * 1.6));
     this.parts.promptBar.style.transform = `scaleX(${health.wrapping || world.harvesting || world.settling})`;
     this.parts.focusBar.style.transform = `scaleX(${world.focus.charge})`;
     // Text changes a few times a second, which is quicker than anyone reads.
@@ -181,7 +189,8 @@ export class Hud {
 
   private hunt(world: World, set: (part: Element, text: string) => void): void {
     const { hunter, bow, signs, focus, clock } = world;
-    set(this.parts.arrows, bow.arrows === 1 ? '1 arrow' : `${bow.arrows} arrows`);
+    const { rifle } = world;
+    set(this.parts.arrows, world.weapon === 'rifle' ? `${rifle.loaded} loaded, ${rifle.spare} spare` : bow.arrows === 1 ? '1 arrow' : `${bow.arrows} arrows`);
 
     const { pack } = world;
     this.parts.pelts.hidden = pack.carried.length === 0;

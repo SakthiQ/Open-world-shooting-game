@@ -416,7 +416,33 @@ export const tuning = {
     startles: 12,
   },
 
+  rifle: {
+    /** How strong it is, against an animal's size class. */
+    power: 3,
+    speed: 800,
+    sightedAt: 100,
+    drag: 0.0003,
+    /** How many cartridges it holds, and how many come with it. */
+    holds: 5,
+    comesWith: 10,
+    boltSeconds: 1.4,
+    loadSeconds: 0.7,
+    /** How far the aim wanders through the scope, in radians, once you have settled for this many seconds. */
+    sway: { standing: 0.0016, crouched: 0.0006, moving: 0.012 },
+    steadyAfter: 1.5,
+    fromTheHip: 0.018,
+    /** Everything this close hears the shot: [metres, how much more aware it becomes]. */
+    heard: [[300, 90], [600, 40]],
+    /** The kick, in radians. */
+    kick: 0.035,
+  },
+
+  /** What the trader at camp charges, until there is a trading post. */
+  prices: { rifle: 35, cartridges: 0.5, cartridgesEach: 10 },
+
   pelt: {
+    /** A weapon this many classes too strong for the animal costs one star, and one more costs two. */
+    tooStrongBy: 2,
     quality: [0, 0.4, 1, 1.5],
     freshLossPerHour: 0.1 / 6,
     leastFresh: 0.3,
