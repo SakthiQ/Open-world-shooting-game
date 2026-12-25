@@ -637,7 +637,7 @@ Aim for a painted wilderness, not photo-realism. Simple shapes with excellent li
 - **Animals:** spend the most effort here. Ears, breathing and weight shifts sell the illusion.
 - **Strange tiers:** no glowing effects. Ghosts are slightly too still, and guardians make the wind stop.
 
-**Screen.** The HUD fades out when you stop moving. Compass, wind and awareness appear only when needed. The journal is a real notebook that Wren holds.
+**Screen.** The HUD fades out when you stop moving. Compass, wind and awareness appear only when needed. A small map of Tom’s sits in the corner and can be switched off. It never shows animals, only the land, your camp, the next page and signs you have read. The journal is a real notebook that Wren holds.
 
 **Sound does half the tracking.** Each region has its own birds, and silence is a warning. Music is sparse: a single guitar or fiddle at key moments, and nothing during a stalk.
 

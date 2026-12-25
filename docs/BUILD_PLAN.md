@@ -153,6 +153,8 @@ These are planned lightly on purpose. Player feedback from stage 4 should shape 
 
 ### Stage 6: story
 
+Part one was built early, after the first play test: the opening film, three of Tom’s pages and a closing film.
+
 Build one chapter at a time and release each one. Do not wait for all four.
 
 1. The town, its people and their daily routines.

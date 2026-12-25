@@ -18,6 +18,8 @@ export interface Saved {
   pack: Fields; hunter: Fields; bow: Fields; focus: Fields;
   /** Missing from hunts saved before there was a rifle. */
   rifle?: Fields; weapon?: Weapon;
+  /** Missing from hunts saved before there was a story. */
+  story?: Fields;
   animals: SavedAnimal[];
   arrows: (Omit<Arrow, 'hit'> & { hit?: number })[];
   signs: unknown[][];
@@ -75,7 +77,7 @@ export function save(world: World): Saved {
   return {
     version: saveVersion,
     seed: world.seed, nights: world.nights, time: now, wind: inside.wind.time, owed: inside.owed, luck: inside.random.state,
-    pack: fieldsOf(world.pack), hunter: fieldsOf(world.hunter), bow: fieldsOf(world.bow), focus: fieldsOf(world.focus), rifle: fieldsOf(world.rifle), weapon: world.weapon,
+    pack: fieldsOf(world.pack), hunter: fieldsOf(world.hunter), bow: fieldsOf(world.bow), focus: fieldsOf(world.focus), rifle: fieldsOf(world.rifle), weapon: world.weapon, story: fieldsOf(world.story),
     animals: world.animals.map((animal) => {
       const trail = inside.signs.trails.get(animal);
       return {
@@ -108,6 +110,7 @@ export function load(saved: Saved): World {
   putBack(world.focus, saved.focus);
   if (saved.rifle) putBack(world.rifle, saved.rifle);
   world.weapon = saved.weapon ?? 'bow';
+  if (saved.story) putBack(world.story, saved.story);
 
   world.animals.length = 0;
   for (const { home, luck, goal, trail, fields } of saved.animals) {
