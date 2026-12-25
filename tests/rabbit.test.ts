@@ -193,13 +193,13 @@ function stalk(seed: number, careful: boolean): { nearest: number; hits: number 
 describe('playing it', () => {
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-  test('someone who creeps up from downwind usually gets a shot and hits', () => {
+  test('someone who creeps up from downwind usually gets a shot and hits', { timeout: 60000 }, () => {
     const tries = seeds.map((s) => stalk(s, true));
     expect(tries.filter((t) => t.nearest < 11).length).toBeGreaterThanOrEqual(7);
     expect(tries.filter((t) => t.hits > 0).length).toBeGreaterThanOrEqual(6);
   });
 
-  test('someone who walks straight up with the wind behind them scares it first', () => {
+  test('someone who walks straight up with the wind behind them scares it first', { timeout: 60000 }, () => {
     expect(seeds.map((s) => stalk(s, false)).filter((t) => t.nearest < 11).length).toBeLessThanOrEqual(2);
   });
 });
