@@ -98,6 +98,8 @@ export function load(saved: Saved): World {
   world.clock.total = saved.time;
   inside.wind.time = saved.wind;
   world.wind.tick(0);
+  world.weather.tick(saved.time);
+  world.wind.rain = world.weather.rain;
   inside.owed = saved.owed;
   inside.random = randomFrom(saved.luck);
   putBack(world.pack, saved.pack);

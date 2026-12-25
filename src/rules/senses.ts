@@ -13,7 +13,7 @@ export interface Presence extends Point {
   stink?: number;
 }
 
-export interface Air { direction: number; speed: number }
+export interface Air { direction: number; speed: number; /** 0 to 1. Rain washes scent out of the air. */ rain?: number }
 
 const { sight, smell } = tuning.senses;
 
@@ -43,7 +43,7 @@ export const hearingGain = (animal: Point, hunter: Presence, wary = 1): number =
   distance(animal, hunter) < noFurther(hunter.noise * wary, hunter.noise, wary) ? tuning.senses.hearing.gain : 0;
 
 export const scentReach = (wind: Air): number =>
-  wind.speed < smell.calmWind ? smell.reach : smell.reach + smell.reachPerWind * wind.speed;
+  (1 - (wind.rain ?? 0) * (1 - tuning.rain.smelled)) * (wind.speed < smell.calmWind ? smell.reach : smell.reach + smell.reachPerWind * wind.speed);
 
 /** Awareness gained from one breath of air at this spot. */
 export function scentPerBreath(animal: Point, hunter: Point & { stink?: number }, wind: Air, nose = 1): number {

@@ -57,6 +57,6 @@ export class Pollen {
     const u = this.points.material.uniforms;
     u.time!.value = (u.time!.value + seconds) % 1000;
     u.scale!.value = screenHeight;
-    u.amount!.value = 0.6 - light.darkness * 0.35;
+    u.amount!.value = (0.6 - light.darkness * 0.35) * Math.max(0, 1 - (wind.rain ?? 0) * 3);
   }
 }

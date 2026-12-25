@@ -50,8 +50,11 @@ export class Daylight {
   readonly moon = moon;
   private readonly other = new Color();
 
-  /** Shade is 1 under thick trees. */
-  update(hour: number, shade = 0): void {
+  /** How overcast it is, for the sun, the stars and the shadows. */
+  cloud = 0;
+
+  /** Shade is 1 under thick trees. Cloud and rain turn everything grey and soft. */
+  update(hour: number, shade = 0, cloud = 0, rain = 0): void {
     const next = Math.max(1, looks.findIndex((l) => l.hour > hour));
     const a = looks[next - 1]!;
     const b = looks[next]!;
@@ -61,7 +64,7 @@ export class Daylight {
     }
     this.strength = mix(a.strength, b.strength, t);
     this.fill = mix(a.fill, b.fill, t);
-    this.fog = mix(a.fog, b.fog, t) * (1 + shade * 1.5);
+    this.fog = mix(a.fog, b.fog, t) * (1 + shade * 1.5) * (1 + rain * 0.9);
 
     const { nightEnds, nightStarts } = tuning.clock;
     const along = (hour - nightEnds + 0.4) / (nightStarts - nightEnds + 0.4);
@@ -71,6 +74,14 @@ export class Daylight {
     // Trees shade the day, but moonlight is dim enough already.
     this.strength *= 1 - shade * 0.3 * (1 - this.darkness);
     this.fill *= 1 + shade * (this.darkness * 0.25 - 0.12);
+    this.cloud = cloud;
+    this.strength *= 1 - cloud * 0.68;
+    this.fill *= 1 + cloud * 0.06;
+    for (const key of ['zenith', 'horizon', 'light', 'sky'] as const) {
+      const c = this[key];
+      const grey = (c.r * 0.3 + c.g * 0.55 + c.b * 0.15) * (key === 'horizon' ? 0.72 : key === 'zenith' ? 1.25 : 0.9);
+      c.lerp(this.other.setRGB(grey * 0.94, grey, grey * 1.05), cloud * 0.82);
+    }
     // The sun hands over to the moon while both are faint.
     if (hour > 4.9 && hour < 20.4) this.from.copy(this.sun).setY(Math.max(0.09, this.sun.y)).normalize();
     else this.from.copy(moon);

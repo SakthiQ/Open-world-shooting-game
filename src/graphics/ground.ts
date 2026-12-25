@@ -15,7 +15,7 @@ function gridLines(from: number, to: number, fine?: readonly [number, number]): 
   return lines;
 }
 
-export function makeGround(reach: { value: number }): Mesh {
+export function makeGround(reach: { value: number }): Mesh<BufferGeometry, MeshLambertMaterial> {
   const half = tuning.meadow.size / 2 + 5;
   const { forest } = tuning;
   const across = gridLines(-half, half);

@@ -107,11 +107,11 @@ export class Camp {
     this.group.add(roof, ring, this.light, this.smoke);
   }
 
-  update(seconds: number, wind: Wind, sky: Color, night: number): void {
+  update(seconds: number, wind: Wind, sky: Color, night: number, rain: number): void {
     this.time += seconds * (this.calm ? 0.25 : 1);
     const t = this.time;
     this.flames.forEach((flame, i) => {
-      flame.scale.set(1 + Math.sin(t * 7 + i * 2) * 0.12, 0.85 + Math.sin(t * 9.3 + i * 1.7) * 0.16 + Math.sin(t * 14 + i) * 0.08, 1);
+      flame.scale.set(1 + Math.sin(t * 7 + i * 2) * 0.12, (1 - rain * 0.35) * 0.85 + Math.sin(t * 9.3 + i * 1.7) * 0.16 + Math.sin(t * 14 + i) * 0.08, 1);
       flame.rotation.y = t * 0.6 + i;
     });
     this.light.intensity = (6 + night * 26) * (0.9 + Math.sin(t * 8.1) * 0.05 + Math.sin(t * 13.7) * 0.05);

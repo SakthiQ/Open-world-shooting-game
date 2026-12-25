@@ -39,7 +39,8 @@ export class Hunter implements Presence {
 
   constructor(public x: number, public z: number) {}
 
-  tick(seconds: number, steps: Steps): void {
+  /** Rain, from 0 to 1, drowns out part of every sound you make. */
+  tick(seconds: number, steps: Steps, rain = 0): void {
     this.crouched = steps.crouch;
     this.sprayed = Math.max(0, this.sprayed - seconds);
     const push = Math.hypot(steps.x, steps.z);
@@ -66,5 +67,6 @@ export class Hunter implements Presence {
     if (this.onBrush && this.moving && !this.crouched) this.brushed += this.speed * seconds;
     if (this.brushed >= forest.crackEvery) { this.brushed = 0; this.cracking = forest.crackSeconds; this.cracked = true; }
     if (this.cracking > 0) this.noise = Math.max(this.noise, forest.crackHeard);
+    this.noise *= 1 - rain * (1 - tuning.rain.heard);
   }
 }

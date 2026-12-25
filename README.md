@@ -12,7 +12,7 @@ A slow, first-person hunting game for the browser, set in a remote valley in 190
 | 0. Setup | An empty scene, online at a link | Done |
 | 1. Stalk test | Sneaking up on one deer that remembers you | Built, play test still to run |
 | 2. One full hunt | Tracking, bow, blood trail and pelt price | Ready to play test |
-| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit, squirrel, skunk, black bear, camp, saving, the forest and the rifle ready to play test |
+| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit, squirrel, skunk, black bear, camp, saving, the forest, the rifle and rain ready to play test |
 | 4. Living valley | Two regions of free hunting. **First public release** | |
 | 5. Making things | Weapon building, home and wagon | |
 | 6. Story | Town, people, four chapters, three endings | |

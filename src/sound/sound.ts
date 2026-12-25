@@ -22,6 +22,7 @@ export class Sound {
   private master!: GainNode;
   private hiss!: AudioBuffer;
   private wind!: { gain: GainNode; tone: BiquadFilterNode };
+  private rain!: GainNode;
   private walked = 0;
   private nextBird = 3;
   private nextCrackle = 0;
@@ -53,6 +54,22 @@ export class Sound {
     source.connect(tone).connect(gain).connect(this.master);
     source.start();
     this.wind = { gain, tone };
+
+    // Rain is the same hiss, higher and steadier.
+    const falling = context.createBufferSource();
+    falling.buffer = this.hiss;
+    falling.loop = true;
+    falling.playbackRate.value = 0.83;
+    const patter = context.createBiquadFilter();
+    patter.type = 'highpass';
+    patter.frequency.value = 1100;
+    const soft = context.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = 5200;
+    this.rain = context.createGain();
+    this.rain.gain.value = 0;
+    falling.connect(patter).connect(soft).connect(this.rain).connect(this.master);
+    falling.start();
   }
 
   pause(): void { void this.context?.suspend(); }
@@ -67,6 +84,7 @@ export class Sound {
     const { hunter, animals, wind, clock } = world;
     const now = this.context.currentTime;
     this.wind.gain.gain.setTargetAtTime(0.015 + wind.speed * 0.011, now, 0.6);
+    this.rain.gain.setTargetAtTime(world.weather.rain * 0.1, now, 0.8);
     this.wind.tone.frequency.setTargetAtTime(260 + wind.speed * 70, now, 0.6);
 
     this.walked += hunter.speed * seconds;
@@ -118,7 +136,7 @@ export class Sound {
     }
 
     this.hush = Math.max(0, this.hush - seconds);
-    this.nextBird -= this.hush > 0 ? 0 : seconds;
+    this.nextBird -= this.hush > 0 || world.weather.rain > 0.3 ? 0 : seconds;
     if (this.nextBird <= 0) {
       this.nextBird = 2 + Math.random() * 7;
       // Birds go quiet at night, and while something is running.
