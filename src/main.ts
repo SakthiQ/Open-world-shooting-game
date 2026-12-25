@@ -8,6 +8,7 @@ import { View, type Gaze } from './graphics/view';
 import type { Animal } from './rules/animal';
 import { distance } from './rules/maths';
 import { canSee, groundAt } from './rules/meadow';
+import { Pack } from './rules/pack';
 import { World } from './rules/world';
 import { tuning } from './settings/tuning';
 import { Sound } from './sound/sound';
@@ -15,19 +16,23 @@ import { Controls } from './ui/controls';
 import { FrameRate } from './ui/frameRate';
 import { find, Hud } from './ui/hud';
 import { Menu } from './ui/menu';
+import { Morning } from './ui/morning';
 import { Result } from './ui/result';
 import { TestPanel } from './ui/testPanel';
 
 const canvas = find<HTMLCanvasElement>('#view');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const menu = new Menu();
-const newWorld = (): World => new World(Date.now() % 100000, menu.choices.mode);
+/** Money and pelts, which last from one day to the next. */
+const pack = new Pack();
+const newWorld = (): World => new World(Date.now() % 100000, menu.choices.mode, pack);
 let world = newWorld();
 const view = new View(canvas, await loadModels(), menu.choices.quality, calm);
 const controls = new Controls(canvas);
 const sound = new Sound();
 const hud = new Hud();
 const result = new Result();
+const morning = new Morning();
 const panel = new TestPanel(() => world);
 const rate = new FrameRate();
 const rateLabel = find('#fps');
@@ -65,13 +70,20 @@ function hudFor(w: World): void {
   shown = w;
 }
 
-result.onAgain = () => {
-  world = newWorld();
-  hudFor(world);
+function setOut(): void {
+  hud.reset(world.mode);
+  shown = world;
   controls.gaze.yaw = Math.PI;
   controls.gaze.pitch = -0.03;
   begin();
+}
+
+result.onAgain = () => {
+  pack.bringBack();
+  world = newWorld();
+  setOut();
 };
+morning.onRise = setOut;
 
 result.onKeep = begin;
 
@@ -151,7 +163,12 @@ view.renderer.setAnimationLoop((now) => {
     if (world.happenings.some((h) => h.what === 'harvested') && world.harvest) {
       stop();
       document.exitPointerLock();
-      result.show(world.harvest);
+      result.show(world.harvest, pack);
+    }
+    if (world.beaten) {
+      stop();
+      document.exitPointerLock();
+      morning.show(world.wake(), pack);
     }
   }
   view.watched = panel.animal;
@@ -161,4 +178,4 @@ view.renderer.setAnimationLoop((now) => {
 menu.open();
 
 // Lets automatic browser checks reach inside. Left out of the published game.
-if (import.meta.env.DEV) Object.assign(window, { game: { get world() { return world; }, view, controls, menu, panel, result } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get world() { return world; }, view, controls, menu, panel, result, pack } });

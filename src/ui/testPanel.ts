@@ -2,7 +2,8 @@ import { tuning } from '../settings/tuning';
 import { distance } from '../rules/maths';
 import { spots } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
-import { Deer } from '../rules/deer';
+import { Bear } from '../rules/bear';
+import { Roamer } from '../rules/roamer';
 import { Rabbit } from '../rules/rabbit';
 import { placeAt, Skunk } from '../rules/skunk';
 import { Squirrel } from '../rules/squirrel';
@@ -67,14 +68,14 @@ export class TestPanel {
     const { animals, deer, hunter } = this.world();
     // The one already being watched, or else the nearest of its kind.
     if (this.watched?.species.kind !== this.kind || !animals.includes(this.watched)) {
-      this.watched = animals.filter((a) => a.species.kind === this.kind).sort((a, b) => distance(a, hunter) - distance(b, hunter))[0];
+      this.watched = animals.filter((a) => a.species.kind === this.kind && !a.spared).sort((a, b) => distance(a, hunter) - distance(b, hunter))[0];
     }
     return this.watched ?? deer;
   }
   private watched: Animal | undefined;
 
   /** Close enough to see it well, and far enough that it does not run at once. */
-  private get standAt(): number { return this.animal.species.kind === 'deer' ? 20 : 9; }
+  private get standAt(): number { return ({ deer: 20, bear: 32 } as Partial<Record<Kind, number>>)[this.animal.species.kind] ?? 9; }
 
   toggle(): void {
     this.root.hidden = !this.root.hidden;
@@ -110,10 +111,11 @@ export class TestPanel {
     this.fill.style.transform = `scaleX(${animal.awareness / 100})`;
     set('awareness', animal.awareness.toFixed(0));
     set('mood', animal.mood === 'fleeing' ? `fleeing, ${Math.max(0, animal.hideLeft).toFixed(0)} s left` : `${animal.mood}, ${animal.pose}`);
-    set('goal', animal instanceof Deer && animal.goal ? `${animal.goal.name} (${animal.need})` : 'nowhere yet');
+    set('goal', animal instanceof Roamer && animal.goal ? `${animal.goal.name} (${animal.need})` : 'nowhere yet');
     if (animal instanceof Rabbit) set('goal', { lawn: 'its lawn', patch: 'its other lawn', form: 'tall grass, to rest' }[animal.place]);
     if (animal instanceof Squirrel) set('goal', animal.up > 0 ? `up its tree, ${animal.up.toFixed(1)} m` : animal.foraging ? 'under its tree' : 'its tree');
     if (animal instanceof Skunk) set('goal', ['', 'warning you: stamping', 'warning you: tail up', 'taking aim'][animal.stage] || { bed: 'its bed by a rock', evening: 'its evening digging', morning: 'its morning digging' }[placeAt(clock.hour)]);
+    if (animal instanceof Bear && animal.stand !== 'none') set('goal', `${{ warning: 'warning you', bluff: 'bluffing', faceOff: 'watching you', charge: 'charging' }[animal.stand]}, temper ${animal.temper.toFixed(0)}`);
     set('away', `${distance(animal, hunter).toFixed(0)} m`);
     set('sight', `+${animal.feels.sight.toFixed(1)} a second`);
     set('sound', `+${animal.feels.sound.toFixed(0)} a second`);

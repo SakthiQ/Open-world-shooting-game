@@ -1,4 +1,5 @@
 import type { Organ } from '../rules/body';
+import type { Pack } from '../rules/pack';
 import type { Harvest } from '../rules/world';
 import { find } from './hud';
 
@@ -11,7 +12,7 @@ const looked: Record<Organ, string> = {
   spine: 'There was little blood, all in one place. That means the spine.',
   muscle: 'The blood was thin and far apart. That means muscle.',
 };
-const dollars = (n: number): string => `$${n.toFixed(2)}`;
+export const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
 /** The card at the end of a hunt. It explains the stars, so the next hunt can go better. */
 export class Result {
@@ -20,8 +21,6 @@ export class Result {
   /** Goes back to the same day. */
   onKeep: () => void = () => {};
   private readonly dialog = find<HTMLDialogElement>('#result');
-  private earned = 0;
-  private pelts = 0;
 
   constructor() {
     find('#again').addEventListener('click', () => { this.dialog.close(); this.onAgain(); });
@@ -32,9 +31,7 @@ export class Result {
 
   get isOpen(): boolean { return this.dialog.open; }
 
-  show(h: Harvest): void {
-    this.earned += h.pays;
-    this.pelts++;
+  show(h: Harvest, pack: Pack): void {
     find('#resultTitle').textContent = titles[h.stars];
     const stars = find('#stars');
     stars.setAttribute('role', 'img');
@@ -61,7 +58,7 @@ export class Result {
     }));
     find('#pays').textContent = dollars(h.pays);
     const took = h.minutes < 1 ? 'less than a minute' : h.minutes < 1.5 ? 'about a minute' : `about ${Math.round(h.minutes)} minutes`;
-    find('#earned').textContent = `Found ${took} after the shot. ${this.pelts === 1 ? 'Your first pelt.' : `${this.pelts} pelts so far, worth ${dollars(this.earned)}.`}`;
+    find('#earned').textContent = `Found ${took} after the shot. ${pack.carried.length === 1 ? 'You are carrying this pelt.' : `You are carrying ${pack.carried.length} pelts, worth ${dollars(pack.carriedWorth)}.`} Sleep to sell ${pack.carried.length === 1 ? 'it' : 'them'}.${pack.money ? ` You have ${dollars(pack.money)} saved.` : ''}`;
     this.dialog.showModal();
     this.dialog.focus();
   }

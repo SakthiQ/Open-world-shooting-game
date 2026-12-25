@@ -627,6 +627,97 @@ def build_skunk():
     rig([body, *extras], SKUNK_BONES, "skunk")
 
 
+# --- The black bear -----------------------------------------------------------
+
+B_NECK = np.array([0, 0.72, 0.42])
+B_HEAD = B_NECK + 0.34 * np.array([0, math.cos(1.3), math.sin(1.3)])
+BEAR_BONES = {
+    # The body turns about the hips, so the bear can stand up.
+    "body": ((0, 0.5, -0.4), None), "head": (B_NECK, "body"), "jaw": (B_HEAD + [0, -0.06, 0.03], "head"),
+}
+for side, name in ((1, "L"), (-1, "R")):
+    BEAR_BONES[f"front{name}"] = ((side * 0.17, 0.62, 0.38), "body")
+    BEAR_BONES[f"paw{name}"] = ((side * 0.19, 0.3, 0.41), f"front{name}")
+    BEAR_BONES[f"back{name}"] = ((side * 0.15, 0.58, -0.4), "body")
+    BEAR_BONES[f"foot{name}"] = ((side * 0.18, 0.28, -0.45), f"back{name}")
+
+
+def bear_parts():
+    parts = [
+        Part((0, 0.64, 0.34), 0.255, (0, 0.62, -0.02), 0.28, "body", 0.88, 0.1),
+        Part((0, 0.62, -0.02), 0.285, (0, 0.65, -0.4), 0.27, "body", 0.9, 0.1),
+        Part((0, 0.8, 0.3), 0.14, (0, 0.76, 0.1), 0.13, "body", 1, 0.09),
+        Part((0, 0.7, 0.4), 0.215, B_HEAD - [0, 0.02, 0.08], 0.15, "head", 0.9, 0.09),
+        Part(B_HEAD, 0.142, B_HEAD + [0, -0.02, 0.07], 0.115, "head", 1, 0.05),
+        Part(B_HEAD + [0, -0.035, 0.1], 0.075, B_HEAD + [0, -0.05, 0.235], 0.05, "head", 0.95, 0.045),
+        Part(B_HEAD + [0, -0.085, 0.06], 0.045, B_HEAD + [0, -0.1, 0.19], 0.03, "jaw", 1, 0.02),
+        Part((0, 0.72, -0.64), 0.05, (0, 0.67, -0.7), 0.035, "body", 1, 0.04),
+    ]
+    for x, name in ((1, "L"), (-1, "R")):
+        parts += [
+            Part((x * 0.15, 0.66, 0.36), 0.15, (x * 0.185, 0.32, 0.41), 0.095, f"front{name}", 0.85, 0.06),
+            Part((x * 0.185, 0.32, 0.41), 0.093, (x * 0.19, 0.1, 0.42), 0.075, f"paw{name}", 1, 0.03),
+            Part((x * 0.19, 0.055, 0.42), 0.075, (x * 0.19, 0.045, 0.54), 0.055, f"paw{name}", 1.15, 0.03),
+            Part((x * 0.13, 0.6, -0.42), 0.19, (x * 0.18, 0.32, -0.41), 0.115, f"back{name}", 0.8, 0.07),
+            Part((x * 0.18, 0.3, -0.43), 0.1, (x * 0.185, 0.1, -0.5), 0.075, f"foot{name}", 1, 0.04),
+            Part((x * 0.185, 0.055, -0.5), 0.07, (x * 0.19, 0.045, -0.35), 0.055, f"foot{name}", 1.15, 0.03),
+        ]
+    return parts
+
+
+def bear_coat(p):
+    black, sheen, brown = linear("#443a35"), linear("#6d5d53"), linear("#574538")
+    tan, dark, cream = linear("#a87f56"), linear("#15110f"), linear("#c9b08a")
+    colours = np.tile(black, (len(p), 1))
+
+    def blend(to, amount):
+        nonlocal colours
+        a = np.clip(amount, 0, 1)[:, None]
+        colours = colours * (1 - a) + to * a
+
+    x, y, z = p.T
+    blend(sheen, (y - 0.55) / 0.35 * 0.75)
+    blend(brown, (0.3 - y) / 0.3 * 0.7)
+    ahead = z - B_HEAD[2]
+    blend(tan, np.where((ahead > 0.1) & (y > 0.6), (ahead - 0.1) / 0.03, 0))
+    blend(dark, np.where((ahead > 0.255) & (y > B_HEAD[1] - 0.075), 1, 0))
+    # A pale patch on the chest, seen when it stands up.
+    blend(cream, np.where((z > 0.5) & (y > 0.44) & (y < 0.56) & (np.abs(x) < 0.09), 0.85, 0))
+    blend(dark, np.where(y < 0.03, 0.8, 0))
+    return colours
+
+
+def build_bear():
+    fresh_scene()
+    parts = bear_parts()
+    body = make("coat", *sculpt(parts, 0.018))
+    simplify(body, 3900)
+    p = points(body)
+    paint(body, bear_coat(p))
+    bones, pull = soft_weights(p, parts, 0.022)
+    for b, name in enumerate(bones):
+        group = body.vertex_groups.new(name=name)
+        for i in np.nonzero(pull[:, b] > 0.04)[0]:
+            group.add([int(i)], float(pull[i, b]), "REPLACE")
+    extras = []
+    for side, name in ((1, "L"), (-1, "R")):
+        ear = ball(f"ear{name}", B_HEAD + [side * 0.112, 0.125, -0.02], (0.048, 0.055, 0.026))
+        flat(ear, "#3a312c")
+        eye = ball(f"eye{name}", B_HEAD + [side * 0.062, 0.03, 0.128], (0.014, 0.015, 0.012))
+        flat(eye, "#6b4a2a")
+        for thing in (ear, eye):
+            follow(thing, "head")
+            extras.append(thing)
+        for at, bone in (((side * 0.19, 0.03, 0.595), f"paw{name}"), ((side * 0.19, 0.03, -0.298), f"foot{name}")):
+            for i in range(5):
+                x = at[0] + (i - 2) * 0.026
+                claw = tube(f"claw{name}{i}{bone}", [(x, at[1] + 0.012, at[2] - 0.02), (x, at[1], at[2] + 0.018), (x, at[1] - 0.022, at[2] + 0.034)], [0.009, 0.007, 0.001], 4)
+                flat(claw, "#8c8070")
+                follow(claw, bone)
+                extras.append(claw)
+    rig([body, *extras], BEAR_BONES, "bear")
+
+
 # --- The bow, an arrow and gloved hands ----------------------------------------
 # Here z points back towards the archer, as it does for the game's camera.
 
@@ -714,6 +805,6 @@ def build_hunter():
 
 
 if __name__ == "__main__":
-    builders = {"deer": build_deer, "rabbit": build_rabbit, "squirrel": build_squirrel, "skunk": build_skunk, "hunter": build_hunter}
+    builders = {"deer": build_deer, "rabbit": build_rabbit, "squirrel": build_squirrel, "skunk": build_skunk, "bear": build_bear, "hunter": build_hunter}
     for model in sys.argv[1:] or builders:
         builders[model]()

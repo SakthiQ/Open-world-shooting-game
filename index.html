@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1c2119" />
-    <meta name="description" content="A slow, first-person hunting game set in 1908. Track deer, rabbits, squirrels and skunks that see, hear and smell you." />
+    <meta name="description" content="A slow, first-person hunting game set in 1908. Track deer, rabbits, squirrels, skunks and black bears that see, hear and smell you." />
     <title>Wilderness Trail</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231c2119'/%3E%3Cg fill='%23e3a84f'%3E%3Cpath d='M14.6 5C10.4 8.5 9 15 11 26c3-1.5 4.3-4 4.3-8.5C15.3 13 15.2 9 14.6 5Z'/%3E%3Cpath d='M17.4 5C21.6 8.5 23 15 21 26c-3-1.5-4.3-4-4.3-8.5C16.7 13 16.8 9 17.4 5Z'/%3E%3C/g%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/ui/style.css" />
@@ -15,6 +15,7 @@
     <div id="hud" class="hud" hidden>
       <div id="haze" class="hud-haze"></div>
       <div id="edges" class="hud-edges"></div>
+      <div id="hurt" class="hud-hurt"></div>
       <div class="hud-time">
         <p id="time" class="time"></p>
         <p id="closest" class="quiet"></p>
@@ -24,7 +25,7 @@
       <i id="dot" class="hud-dot"></i>
       <p id="range" class="hud-range" hidden></p>
       <div id="sign" class="hud-sign"><p id="signTitle"></p><p id="signDetail" class="quiet"></p></div>
-      <p id="prompt" class="hud-prompt" hidden><kbd>E</kbd> <span id="promptText"></span><i id="promptBar"></i></p>
+      <p id="prompt" class="hud-prompt" hidden><kbd id="promptKey">E</kbd> <span id="promptText"></span><i id="promptBar"></i></p>
       <p id="toast" class="hud-toast" role="status"></p>
       <p id="hint" class="hud-hint" hidden></p>
       <div id="stink" class="hud-stink" hidden>
@@ -42,6 +43,11 @@
       <div class="hud-body">
         <p id="posture"></p>
         <p id="noise" class="quiet"></p>
+      </div>
+      <div id="health" class="hud-health" hidden>
+        <p><span id="healthName"></span><span id="bandages" class="quiet"></span></p>
+        <div class="focus-bar"><i id="healthBar"></i></div>
+        <p id="mend" class="mend" hidden><kbd>B</kbd> Hold to use a bandage</p>
       </div>
       <div id="kit" class="hud-kit" hidden>
         <p id="arrows"></p>
@@ -76,6 +82,7 @@
         <div data-hunt><dt>Left mouse or <kbd>Space</kbd></dt><dd>Hold to draw, let go to shoot</dd></div>
         <div data-hunt><dt><kbd>X</kbd></dt><dd>Lower the bow</dd></div>
         <div data-hunt><dt><kbd>E</kbd></dt><dd>Pick up, or hold to take the pelt</dd></div>
+        <div data-hunt><dt><kbd>B</kbd></dt><dd>Stand still and hold to bandage</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
       </dl>
 
@@ -86,6 +93,16 @@
           <div><dt>Bright, with bubbles</dt><dd>Lungs. A short trail.</dd></div>
           <div><dt>Dark, steady drops</dt><dd>Liver. Wait before you follow, or it runs again.</dd></div>
           <div><dt>Thin, far apart</dt><dd>Muscle. It will probably live.</dd></div>
+        </dl>
+      </details>
+
+      <details class="blood" data-hunt>
+        <summary>If you meet a bear</summary>
+        <dl>
+          <div><dt>It stands up and huffs</dt><dd>A warning. Stand still, or back away slowly.</dd></div>
+          <div><dt>It rushes at you</dt><dd>Usually a bluff. Hold your ground and it stops.</dd></div>
+          <div><dt>You run, or walk at it</dt><dd>It charges for real.</dd></div>
+          <div><dt>It charges</dt><dd>Dash to the side just before it reaches you.</dd></div>
         </dl>
       </details>
 
@@ -117,6 +134,17 @@
         <button id="keep" class="primary" type="button">Keep hunting</button>
         <button id="again" class="secondary" type="button">Sleep until dawn</button>
       </div>
+    </dialog>
+
+    <dialog id="morning" class="menu result" aria-labelledby="morningTitle" tabindex="-1">
+      <h2 id="morningTitle">You wake the next morning</h2>
+      <p class="goal">The bear was too strong. You got away, and slept until dawn.</p>
+      <table class="worth">
+        <tbody><tr><th scope="row">Pelts lost</th><td id="lostPelts"></td></tr></tbody>
+        <tfoot><tr><th scope="row">Money saved</th><td id="savedMoney"></td></tr></tfoot>
+      </table>
+      <p class="advice">You still have your bow, and you have rested. Next time, do not run from a bear. Stand still, or back away slowly.</p>
+      <button id="rise" class="primary" type="button">Go back out</button>
     </dialog>
 
     <aside id="panel" class="panel" aria-label="Test panel" hidden></aside>

@@ -82,6 +82,8 @@ export class Sound {
       const { near, side } = from(animal);
       if (near <= 0) continue;
       const voice = voices[animal.species.kind];
+      if (s === 'roar') { this.growl(near, 1.5, side); continue; }
+      if (s === 'swing' || s === 'swipe') { this.burst(near * 0.5, 800, 0.22, side); if (s === 'swipe') this.burst(0.9, 120, 0.25, side, 0.05); continue; }
       // Quick chucks one after another, ending in a rasp.
       if (s === 'scold') { voice.scold?.forEach(([loud, tone, length], i) => this.burst(near * loud, tone, length, side, i * 0.13, 5)); continue; }
       for (const [loud, tone, length] of s === 'spray' ? voice.spray ?? [] : s === 'snort' ? voice.snort : voice.stamp) this.burst(near * loud, tone, length, side);
@@ -94,6 +96,8 @@ export class Sound {
       else if (what === 'landed') this.burst(0.12, 700, 0.07);
       else if (what === 'fell') this.burst(near * (to ? voices[to.species.kind].falls : 0), 90, 0.4, side);
       else if (what === 'pickedUp') this.burst(0.1, 2600, 0.06);
+      else if (what === 'bone') this.burst(near * 0.6, 1500, 0.05, side);
+      else if (what === 'bandaged') this.burst(0.14, 1900, 0.3);
     }
 
     this.nextBird -= seconds;
@@ -121,6 +125,34 @@ export class Sound {
     pan.pan.value = clamp(side, -0.9, 0.9);
     source.connect(filter).connect(gain).connect(pan).connect(this.master);
     source.start(at, Math.random() * 2, length + 0.05);
+  }
+
+  /** A long, rough roar: a low buzzing note that shakes as it falls. */
+  private growl(loud: number, length: number, side: number): void {
+    const c = this.context!;
+    const at = c.currentTime;
+    const voice = c.createOscillator();
+    voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(95, at);
+    voice.frequency.linearRampToValueAtTime(130, at + length * 0.25);
+    voice.frequency.exponentialRampToValueAtTime(58, at + length);
+    const shake = c.createOscillator();
+    shake.frequency.value = 27;
+    const depth = c.createGain();
+    depth.gain.value = 22;
+    shake.connect(depth).connect(voice.frequency);
+    const throat = c.createBiquadFilter();
+    throat.type = 'lowpass';
+    throat.frequency.value = 620;
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(loud * 0.5, at + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    const pan = c.createStereoPanner();
+    pan.pan.value = clamp(side, -0.9, 0.9);
+    voice.connect(throat).connect(gain).connect(pan).connect(this.master);
+    for (const part of [voice, shake]) { part.start(at); part.stop(at + length + 0.05); }
+    this.burst(loud * 0.5, 480, length * 0.8, side);
   }
 
   private bird(): void {
