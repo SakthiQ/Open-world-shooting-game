@@ -12,21 +12,23 @@ interface Look {
 }
 
 const night: Omit<Look, 'hour'> = {
-  zenith: '#0b1428', horizon: '#27384f', light: '#9db8e8', strength: 0.95,
-  sky: '#54709c', ground: '#1c2430', fill: 0.85, fog: 0.0036,
+  zenith: '#0b1428', horizon: '#27384f', light: '#9db8e8', strength: 0.78,
+  sky: '#4d6a9a', ground: '#171f2d', fill: 0.74, fog: 0.0036,
 };
 
 /** The day in keyframes. Everything between them is blended. */
 const looks: readonly Look[] = [
   { hour: 0, ...night },
   { hour: 4.6, ...night },
-  { hour: 5.5, zenith: '#33466b', horizon: '#c98a6b', light: '#ffb27a', strength: 0.7, sky: '#8391ac', ground: '#4b423c', fill: 1.05, fog: 0.0062 },
-  { hour: 6.6, zenith: '#5f86b4', horizon: '#f0c79a', light: '#ffc98c', strength: 2.1, sky: '#a9bccd', ground: '#6b6146', fill: 1.15, fog: 0.0052 },
-  { hour: 9, zenith: '#4c84bd', horizon: '#cfdbdd', light: '#fff0d2', strength: 2.7, sky: '#bcd0de', ground: '#76744f', fill: 1.2, fog: 0.003 },
+  { hour: 5.3, zenith: '#33466f', horizon: '#c08a78', light: '#ffab74', strength: 0.75, sky: '#8391b0', ground: '#4b423f', fill: 1.05, fog: 0.0048 },
+  { hour: 6.2, zenith: '#557cb0', horizon: '#f3bf87', light: '#ffb667', strength: 2.2, sky: '#a4b3cc', ground: '#6d5c40', fill: 1.02, fog: 0.0044 },
+  { hour: 7.6, zenith: '#5589bd', horizon: '#f0d5a8', light: '#ffd08c', strength: 2.75, sky: '#b3c6da', ground: '#746a48', fill: 1.1, fog: 0.0036 },
+  { hour: 9.6, zenith: '#4c84bd', horizon: '#cfdbdd', light: '#fff0d2', strength: 2.7, sky: '#bcd0de', ground: '#76744f', fill: 1.2, fog: 0.003 },
   { hour: 15.5, zenith: '#4a80b8', horizon: '#d3dad4', light: '#fff0cf', strength: 2.7, sky: '#bccedb', ground: '#77724c', fill: 1.2, fog: 0.0028 },
-  { hour: 18.4, zenith: '#4f6f9c', horizon: '#f1be85', light: '#ffbd72', strength: 2.3, sky: '#a9adb6', ground: '#6d5a3f', fill: 1.1, fog: 0.0036 },
-  { hour: 19.7, zenith: '#2f3b62', horizon: '#c9765f', light: '#ff9768', strength: 0.8, sky: '#7b7c9b', ground: '#40363a', fill: 1, fog: 0.0042 },
-  { hour: 20.9, ...night },
+  { hour: 17.8, zenith: '#4c76ab', horizon: '#f0cb94', light: '#ffc983', strength: 2.65, sky: '#afb8c8', ground: '#705f41', fill: 1.1, fog: 0.0032 },
+  { hour: 19.2, zenith: '#435a8e', horizon: '#ee9d68', light: '#ff9d5c', strength: 1.7, sky: '#969bb8', ground: '#55453e', fill: 1.02, fog: 0.0038 },
+  { hour: 20, zenith: '#28386a', horizon: '#6d6f9f', light: '#a9a0c4', strength: 0.6, sky: '#6b7db0', ground: '#33334a', fill: 0.98, fog: 0.0042 },
+  { hour: 21, ...night },
   { hour: 24, ...night },
 ];
 
@@ -50,11 +52,13 @@ export class Daylight {
   readonly moon = moon;
   private readonly other = new Color();
 
+  /** What far things fade into. Warmer when you look towards a low sun. */
+  readonly haze = new Color();
   /** How overcast it is, for the sun, the stars and the shadows. */
   cloud = 0;
 
   /** Shade is 1 under thick trees. Cloud and rain turn everything grey and soft. */
-  update(hour: number, shade = 0, cloud = 0, rain = 0): void {
+  update(hour: number, shade = 0, cloud = 0, rain = 0, mist = 0): void {
     const next = Math.max(1, looks.findIndex((l) => l.hour > hour));
     const a = looks[next - 1]!;
     const b = looks[next]!;
@@ -64,7 +68,7 @@ export class Daylight {
     }
     this.strength = mix(a.strength, b.strength, t);
     this.fill = mix(a.fill, b.fill, t);
-    this.fog = mix(a.fog, b.fog, t) * (1 + shade * 1.5) * (1 + rain * 0.9);
+    this.fog = mix(a.fog, b.fog, t) * (1 + shade * 1.5) * (1 + rain * 0.9) * (1 + mist * (1 - rain) * 1.15);
 
     const { nightEnds, nightStarts } = tuning.clock;
     const along = (hour - nightEnds + 0.4) / (nightStarts - nightEnds + 0.4);
@@ -85,5 +89,13 @@ export class Daylight {
     // The sun hands over to the moon while both are faint.
     if (hour > 4.9 && hour < 20.4) this.from.copy(this.sun).setY(Math.max(0.09, this.sun.y)).normalize();
     else this.from.copy(moon);
+  }
+
+  /** Warms the haze where you are looking, which costs nothing to draw. */
+  lookTowards(yaw: number): void {
+    const flat = Math.hypot(this.from.x, this.from.z);
+    const facing = flat > 0 ? (-Math.sin(yaw) * this.from.x - Math.cos(yaw) * this.from.z) / flat : 0;
+    const low = (1 - smoothstep(0.12, 0.6, this.from.y)) * (1 - this.darkness) * (1 - this.cloud);
+    this.haze.copy(this.horizon).lerp(this.other.copy(this.light).multiplyScalar(1.12), Math.max(0, facing) ** 3 * low * 0.55);
   }
 }

@@ -35,7 +35,7 @@ export class Grass {
         windTo: { value: new Vector2() }, windSpeed: { value: 0 }, blown: { value: this.blown }, time: { value: 0 },
         light: { value: light.light }, strength: { value: 1 }, from: { value: light.from },
         sky: { value: light.sky }, under: { value: light.ground }, fill: { value: 1 },
-        haze: { value: light.horizon }, hazeAmount: { value: 0.003 },
+        haze: { value: light.haze }, hazeAmount: { value: 0.003 },
       },
       vertexShader: /* glsl */ `
         attribute vec3 place;   // where in the chunk, and which tuft

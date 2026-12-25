@@ -10,7 +10,9 @@ import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
 import { Arrows } from './arrows';
 import { Camp } from './camp';
+import { Clouds } from './clouds';
 import { Daylight } from './daylight';
+import { Fireflies } from './fireflies';
 import { Grass } from './grass';
 import { makeBrook, makeCreek, makeGround, makeMaps } from './ground';
 import { Hands } from './hands';
@@ -53,6 +55,8 @@ export class View {
   private readonly woods = new Woods();
   private shade = 0;
   private readonly rain = new Rain(this.daylight);
+  private readonly clouds = new Clouds();
+  private readonly fireflies = new Fireflies();
   private readonly ground: Mesh<BufferGeometry, MeshLambertMaterial>;
   /** The ground darkens as it gets wet, and dries slowly. */
   private wet = 0;
@@ -92,7 +96,7 @@ export class View {
 
     this.ground = makeGround(this.grass.material.uniforms.reach as { value: number });
     this.scene.add(
-      this.rain.lines, this.sky.mesh, this.ground, makeCreek(), makeBrook(), makeScenery(), this.woods.group, this.grass.group,
+      this.clouds.group, this.fireflies.points, this.rain.lines, this.sky.mesh, this.ground, makeCreek(), makeBrook(), makeScenery(), this.woods.group, this.grass.group,
       this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camp.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
     );
     this.setQuality(quality);
@@ -121,8 +125,11 @@ export class View {
     const { hunter, clock, wind } = world;
     const under = underTrees(hunter.x, hunter.z) * (1 - gladeAt(hunter.x, hunter.z));
     this.shade += (under - this.shade) * (1 - Math.exp(-seconds * 1.2));
-    const { rain, cloud } = world.weather;
-    this.daylight.update(clock.hour, this.shade, cloud, rain);
+    const { rain, cloud, mist } = world.weather;
+    this.daylight.update(clock.hour, this.shade, cloud, rain, mist);
+    this.daylight.lookTowards(gaze.yaw);
+    this.clouds.update(seconds, hunter.x, hunter.z, wind.speed, this.daylight);
+    this.fireflies.update(this.calm ? seconds * 0.4 : seconds, hunter, this.daylight.darkness, rain, this.renderer.domElement.height);
     this.wet += (rain - this.wet) * (1 - Math.exp(-seconds * (rain > this.wet ? 0.25 : 0.02)));
     this.ground.material.color.setScalar(1 - this.wet * 0.3);
     this.rain.update(seconds, rain, wind, this.low, this.shade, this.daylight.darkness);
@@ -144,7 +151,7 @@ export class View {
     }
 
     this.sky.update(light);
-    this.fog.color.copy(light.horizon);
+    this.fog.color.copy(light.haze);
     this.fog.density = light.fog;
     (this.fill.color as Color).copy(light.sky);
     this.fill.groundColor.copy(light.ground);

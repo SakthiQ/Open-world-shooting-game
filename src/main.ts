@@ -221,4 +221,4 @@ view.renderer.setAnimationLoop((now) => {
 menu.open();
 
 // Lets automatic browser checks reach inside. Left out of the published game.
-if (import.meta.env.DEV) Object.assign(window, { game: { get world() { return world; }, view, controls, menu, panel, result, remember } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get world() { return world; }, view, controls, menu, panel, result, remember, sound } });

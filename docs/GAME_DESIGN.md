@@ -641,6 +641,8 @@ Aim for a painted wilderness, not photo-realism. Simple shapes with excellent li
 
 **Sound does half the tracking.** Each region has its own birds, and silence is a warning. Music is sparse: a single guitar or fiddle at key moments, and nothing during a stalk.
 
+**When the birds stop.** Birds sing by day and crickets by night, and each region has its own. They go silent when a bear is within 75 metres, when an animal runs past, when you run, in the rain, and for 40 seconds after a shot. They start again 7 seconds after the trouble has gone.
+
 **Performance targets**
 
 | Item | Target |
