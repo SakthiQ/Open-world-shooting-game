@@ -1,3 +1,4 @@
+import { tuning } from '../settings/tuning';
 import { mix, type Point } from './maths';
 
 export type Organ = 'heart' | 'lungs' | 'spine' | 'liver' | 'muscle';
@@ -20,7 +21,7 @@ export const stance: Record<Pose, { low: number; neck: number }> = {
 };
 
 export interface Vec { x: number; y: number; z: number }
-export interface Shape { organ: Organ; from: Vec; to: Vec; radius: number; /** Bodies are narrower than they are deep. */ narrow: number }
+export interface Shape { organ: Organ; from: Vec; to: Vec; radius: number; /** Bodies are narrower than they are deep. */ narrow: number; /** Bone that stops anything too weak for this animal. */ bone?: true }
 
 const v = (x: number, y: number, z: number): Vec => ({ x, y, z });
 const neckBase = v(0, 1.06, 0.5);
@@ -59,6 +60,8 @@ export interface Anatomy {
   chest: number;
   /** Nothing solid is outside this box, half its width and length and all its height. */
   box: Vec;
+  /** How it rears up on its hind legs: in which pose, how far back it tips, and the hips it tips about. */
+  rears?: { pose: Pose; tip: number; hips: Vec };
 }
 export const deerAnatomy: Anatomy = { stance, shapes, chest: 0.93, box: v(0.6, 2, 1.4) };
 
@@ -164,13 +167,56 @@ export const skunkAnatomy: Anatomy = {
   box: v(0.25, 0.5, 0.5),
 };
 
+/** A black bear, standing on all fours with its head carried low. */
+export const bearAnatomy: Anatomy = {
+  stance: {
+    walk: { low: 0, neck: 1.3 },
+    graze: { low: 0, neck: 2.2 },
+    drink: { low: 0.05, neck: 2.35 },
+    rest: { low: 0.34, neck: 1.6 },
+    watch: { low: 0, neck: 1.9 },
+    check: { low: 0, neck: 0.95 },
+    stamp: { low: 0, neck: 1.5 },
+    run: { low: 0, neck: 1.4 },
+    hide: { low: 0.08, neck: 1.2 },
+    down: { low: 0.36, neck: 1.8 },
+    dead: { low: 0.38, neck: 1.5 },
+  },
+  shapes: (neck) => {
+    const base = v(0, 0.72, 0.42);
+    const head = v(0, base.y + Math.cos(neck) * 0.34, base.z + Math.sin(neck) * 0.34);
+    const nose = v(0, head.y - 0.07, head.z + 0.24);
+    const limb = (x: number): Shape[] => [
+      // The shoulder blade and upper arm, just under the hide.
+      { organ: 'muscle', from: v(x * 0.2, 0.76, 0.36), to: v(x * 0.21, 0.55, 0.45), radius: 0.075, narrow: 0.8, bone: true },
+      { organ: 'muscle', from: v(x * 0.18, 0.5, 0.4), to: v(x * 0.19, 0.12, 0.42), radius: 0.09, narrow: 1 },
+      { organ: 'muscle', from: v(x * 0.17, 0.52, -0.42), to: v(x * 0.19, 0.12, -0.46), radius: 0.11, narrow: 1 },
+    ];
+    return [
+      { organ: 'heart', from: v(0, 0.47, 0.3), to: v(0, 0.52, 0.24), radius: 0.075, narrow: 0.95 },
+      { organ: 'lungs', from: v(0, 0.61, 0.36), to: v(0, 0.64, 0.06), radius: 0.155, narrow: 1 },
+      { organ: 'spine', from: v(0, 0.86, 0.4), to: v(0, 0.87, -0.45), radius: 0.045, narrow: 1 },
+      { organ: 'spine', from: base, to: head, radius: 0.04, narrow: 1 },
+      { organ: 'spine', from: head, to: v(0, mix(head.y, nose.y, 0.35), mix(head.z, nose.z, 0.35)), radius: 0.085, narrow: 0.9 },
+      { organ: 'liver', from: v(0, 0.6, -0.04), to: v(0, 0.6, -0.16), radius: 0.14, narrow: 1 },
+      { organ: 'muscle', from: v(0, 0.63, 0.38), to: v(0, 0.64, -0.42), radius: 0.29, narrow: 0.88 },
+      { organ: 'muscle', from: base, to: head, radius: 0.19, narrow: 0.9 },
+      { organ: 'muscle', from: head, to: nose, radius: 0.12, narrow: 0.9 },
+      ...limb(1), ...limb(-1),
+    ];
+  },
+  chest: 0.61,
+  box: v(0.6, 1.4, 1.3),
+  rears: { pose: 'watch', tip: 1.15, hips: v(0, 0.5, -0.4) },
+};
+
 /** Most serious first. An arrow that passes through several counts as the worst of them. */
 const worst: readonly Organ[] = ['heart', 'lungs', 'spine', 'liver', 'muscle'];
 export const worseOf = (a: Organ, b: Organ): Organ => (worst.indexOf(a) <= worst.indexOf(b) ? a : b);
 
 /** Something to hit. It has a deer's body unless it says otherwise. */
 export interface Target extends Point {
-  heading: number; pose: Pose; size: number; species?: { anatomy: Anatomy };
+  heading: number; pose: Pose; size: number; species?: { anatomy: Anatomy; sizeClass?: number };
   /** Set while it holds on to a trunk: it faces the bark, with its nose up or down. */
   cling?: 'up' | 'down' | undefined;
 }
@@ -186,14 +232,16 @@ function gap(p: Vec, a: Vec, b: Vec, narrow: number): number {
 
 /**
  * Follows an arrow through the animal. Gives what it hits and how far along,
- * or nothing if it misses. Heights are above the ground under the animal.
+ * or nothing if it misses. Heavy bone stops an arrow from a bow too weak for it. Heights are above the ground under the animal.
  */
-export function pierce(target: Target, from: Vec, way: Vec, length: number): { organ: Organ; at: number } | undefined {
-  const { stance, shapes, box } = target.species?.anatomy ?? deerAnatomy;
+export function pierce(target: Target, from: Vec, way: Vec, length: number, power: number = tuning.bow.power): { organ: Organ; at: number; bone?: true } | undefined {
+  const { stance, shapes, box, rears } = target.species?.anatomy ?? deerAnatomy;
   const { low, neck } = stance[target.pose];
   const parts = shapes(neck);
   const sin = Math.sin(target.heading);
   const cos = Math.cos(target.heading);
+  const reared = rears && rears.pose === target.pose ? rears : undefined;
+  const weak = power < (target.species?.sizeClass ?? 0);
   const inside = (d: number): Vec => {
     const dx = from.x + way.x * d - target.x;
     const dz = from.z + way.z * d - target.z;
@@ -203,7 +251,13 @@ export function pierce(target: Target, from: Vec, way: Vec, length: number): { o
       const out = -(dx * sin + dz * cos);
       return v(((dx * cos - dz * sin) * nose) / target.size, out / target.size + low, ((from.y + way.y * d) * nose) / target.size);
     }
-    return v((dx * cos - dz * sin) / target.size, (from.y + way.y * d) / target.size + low, (dx * sin + dz * cos) / target.size);
+    const p = v((dx * cos - dz * sin) / target.size, (from.y + way.y * d) / target.size + low, (dx * sin + dz * cos) / target.size);
+    if (!reared) return p;
+    // Undo the tipping, so the same shapes serve for an animal on its hind legs.
+    const { hips, tip } = reared;
+    const y = p.y - hips.y;
+    const z = p.z - hips.z;
+    return v(p.x, hips.y + y * Math.cos(tip) - z * Math.sin(tip), hips.z + z * Math.cos(tip) + y * Math.sin(tip));
   };
   let organ: Organ | undefined;
   let entered = 0;
@@ -211,6 +265,7 @@ export function pierce(target: Target, from: Vec, way: Vec, length: number): { o
   for (let d = 0; d <= (organ ? entered + 1 : length); d += 0.02) {
     const p = inside(d);
     if (Math.abs(p.x) > box.x || Math.abs(p.z) > box.z || p.y > box.y) continue;
+    if (weak && organ === 'muscle' && parts.some((s) => s.bone && gap(p, s.from, s.to, s.narrow) <= s.radius)) return { organ, at: entered, bone: true };
     for (const s of parts) {
       if (gap(p, s.from, s.to, s.narrow) > s.radius) continue;
       if (!organ) entered = d;

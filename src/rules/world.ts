@@ -1,5 +1,6 @@
 import { tuning } from '../settings/tuning';
 import type { Animal, AnimalSound } from './animal';
+import { Bear, Cub } from './bear';
 import { pierce, type Organ, type Vec } from './body';
 import { Bow, fly, hasLanded, sightLift, type Arrow } from './bow';
 import { Clock, type Mode } from './clock';
@@ -8,6 +9,7 @@ import { Focus } from './focus';
 import { Hunter, type Steps } from './hunter';
 import { distance, mix, randomFrom } from './maths';
 import { dens, groundAt, oldPines, spots, warrens } from './meadow';
+import { Pack } from './pack';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
 import { Rabbit } from './rabbit';
 import { Signs } from './signs';
@@ -24,23 +26,27 @@ export interface Actions {
   lower: boolean;
   focus: boolean;
   use: boolean;
+  bandage: boolean;
   /** Where they look, including any unsteadiness. */
   yaw: number;
   pitch: number;
 }
-export const idle: Actions = { pull: false, lower: false, focus: false, use: false, yaw: 0, pitch: 0 };
+export const idle: Actions = { pull: false, lower: false, focus: false, use: false, bandage: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed';
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
 export interface Harvest extends Worth { animal: string; hits: readonly Organ[]; why: string; pays: number; minutes: number }
 
+/** A safe place to wake up, until there is a real camp. */
+const start = { x: 14, z: -160 };
+
 /** Everything that happens in the meadow, with no graphics. */
 export class World {
   readonly clock: Clock;
   readonly wind: Wind;
-  readonly hunter = new Hunter(14, -160);
+  readonly hunter = new Hunter(start.x, start.z);
   /** Everything alive or dead in the meadow. */
   readonly animals: Animal[] = [];
   /** The deer is in every mode, and the stalk test is about it alone. */
@@ -56,10 +62,12 @@ export class World {
   harvest: Harvest | undefined;
   /** 0 to 1 while harvesting. */
   harvesting = 0;
+  /** True from the moment your health runs out until you wake. Nothing moves meanwhile. */
+  beaten = false;
   private owed = 0;
   private readonly random: () => number;
 
-  constructor(seed = 1, readonly mode: Mode = 'stalk') {
+  constructor(seed = 1, readonly mode: Mode = 'stalk', readonly pack = new Pack()) {
     this.random = randomFrom(seed);
     this.wind = new Wind(1 + this.random() * 40);
     const home = spots.find((s) => s.need === 'food')!;
@@ -71,6 +79,8 @@ export class World {
       warrens.forEach((home, i) => this.animals.push(new Rabbit(home, luck(i + 1))));
       oldPines.forEach((home, i) => this.animals.push(new Squirrel(home, luck(i + 11))));
       dens.forEach((home, i) => this.animals.push(new Skunk(home, luck(i + 21))));
+      const mother = new Bear('mother', luck(32));
+      this.animals.push(new Bear('old', luck(31)), mother, new Cub(mother, luck(33)));
     }
     this.clock = new Clock(mode, mode === 'hunt' ? tuning.clock.startHour - 24 : undefined);
     // The animals have already lived a day here, so there are tracks to find.
@@ -82,12 +92,32 @@ export class World {
     this.happenings = [];
     this.calls = [];
     this.owed += Math.min(seconds, 0.25);
-    while (this.owed >= step) {
+    while (this.owed >= step && !this.beaten) {
       this.owed -= step;
       this.hunter.tick(step, steps);
       this.advance(step, true);
       if (this.mode === 'hunt') this.hunt(step, actions);
     }
+  }
+
+  /**
+   * After losing all your health, you wake in a safe place the next morning.
+   * The day and today's pelts are gone. The valley, and what it remembers, is not.
+   */
+  wake(): { pelts: number; worth: number } {
+    const { hunter, bow } = this;
+    const lost = this.pack.lose();
+    this.beaten = false;
+    this.owed = 0;
+    this.skip(((tuning.clock.startHour - this.clock.hour + 24) % 24) || 24);
+    hunter.x = start.x;
+    hunter.z = start.z;
+    hunter.sprayed = 0;
+    hunter.health.rest();
+    bow.arrows = Math.max(bow.arrows, tuning.bow.arrows);
+    // Whatever you had wounded got away.
+    for (const { hunt } of this.animals) if (hunt.sinceHit !== undefined && !hunt.taken) { hunt.lost = true; delete hunt.sinceHit; }
+    return lost;
   }
 
   /** Jumps ahead for testing. The animals cannot notice the hunter while time is skipped. */
@@ -109,8 +139,19 @@ export class World {
         if (noticed) this.calls.push({ from: animal, sound });
         if (sound === 'scold') this.warnOthers(animal);
         if (sound === 'spray' && animal instanceof Skunk) this.spray(animal);
+        if (sound === 'swipe') this.swiped(animal);
+        if (sound === 'swing') this.happenings.push({ what: 'dodged', to: animal });
       }
     }
+  }
+
+  private swiped(by: Animal): void {
+    const { health } = this.hunter;
+    health.hurt(tuning.bear.swipeDamage);
+    this.happenings.push({ what: 'swiped', to: by });
+    if (!health.gone) return;
+    this.beaten = true;
+    this.happenings.push({ what: 'collapsed', to: by });
   }
 
   private spray(from: Skunk): void {
@@ -134,7 +175,10 @@ export class World {
   private hunt(seconds: number, actions: Actions): void {
     const { hunter, bow } = this;
     this.focus.tick(seconds, actions.focus, hunter.moving);
-    const speed = bow.tick(seconds, actions.pull, actions.lower);
+    const wrap = actions.bandage && !hunter.moving && hunter.health.canWrap;
+    if (hunter.health.tick(seconds, wrap)) this.happenings.push({ what: 'bandaged' });
+    // It takes both hands, so the bow has to come down.
+    const speed = bow.tick(seconds, actions.pull && !wrap, actions.lower || wrap);
     if (speed !== undefined) this.loose(speed, actions.yaw, actions.pitch);
     for (const a of this.arrows) if (a.state === 'flying') this.carry(a, seconds);
 
@@ -180,6 +224,7 @@ export class World {
         animal.hunt.sinceHit ??= 0;
         animal.strike(hit.organ, this.hunter);
         this.happenings.push({ what: 'hit', to: animal });
+        if (hit.bone) this.happenings.push({ what: 'bone', to: animal });
         // A finishing shot ends it at once.
         if (animal.life === 'dead') this.onDeath(animal);
         return;
@@ -195,10 +240,10 @@ export class World {
   }
 
   /** The first living animal an arrow meets on one small step of its flight. */
-  private firstInTheWay(from: Vec, to: Vec): { animal: Animal; organ: Organ; at: number } | undefined {
-    let first: { animal: Animal; organ: Organ; at: number } | undefined;
+  private firstInTheWay(from: Vec, to: Vec): { animal: Animal; organ: Organ; at: number; bone?: true } | undefined {
+    let first: { animal: Animal; organ: Organ; at: number; bone?: true } | undefined;
     for (const animal of this.animals) {
-      if (animal.life === 'dead' || distance(to, animal) >= tuning.bow.checkWithin) continue;
+      if (animal.life === 'dead' || animal.spared || distance(to, animal) >= tuning.bow.checkWithin) continue;
       const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
       const way = { x: (to.x - from.x) / length, y: (to.y - from.y) / length, z: (to.z - from.z) / length };
       const hit = pierce(animal, { ...from, y: from.y - groundAt(animal.x, animal.z) - animal.up }, way, length);
@@ -216,7 +261,7 @@ export class World {
   /** The nearest dead animal within reach that still has its pelt. */
   carcassNearby(): Animal | undefined {
     const away = (a: Animal): number => distance(a, this.hunter);
-    return this.animals.filter((a) => a.life === 'dead' && !a.hunt.taken && away(a) < tuning.pelt.harvestWithin)
+    return this.animals.filter((a) => a.life === 'dead' && !a.spared && !a.hunt.taken && away(a) < tuning.pelt.harvestWithin)
       .sort((a, b) => away(a) - away(b))[0];
   }
 
@@ -241,6 +286,7 @@ export class World {
       fresh: Math.round(freshness(this.clock.total - (hunt.diedAt ?? this.clock.total)) * 100) / 100,
     };
     hunt.taken = true;
+    this.pack.add(price(worth));
     this.harvesting = 0;
     this.harvest = { ...worth, animal: species.name, hits: [...animal.hits], why, pays: price(worth), minutes: (hunt.sinceHit ?? 0) / 60 };
     const inside = this.arrows.filter((a) => a.hit === animal).length;

@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { randomFrom } from '../rules/maths';
-import { blockers, groundAt, oldPines } from '../rules/meadow';
+import { bearSpots, blockers, groundAt, oldPines } from '../rules/meadow';
 
 function paint(geometry: BufferGeometry, colour: string): BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -41,6 +41,26 @@ function oldPine(): BufferGeometry {
   const tree = mergeGeometries(parts);
   tree.computeVertexNormals();
   return tree;
+}
+
+/** A low bush covered in red berries. */
+function berryBush(): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  const balls = [[0, 0.42, 0, 0.55, '#5d7d4c'], [0.42, 0.3, 0.12, 0.4, '#6b8c57'], [-0.36, 0.33, -0.2, 0.42, '#547345'], [0.02, 0.28, -0.45, 0.36, '#64854f']] as const;
+  for (const [x, y, z, r, c] of balls) {
+    parts.push(paint(new IcosahedronGeometry(r, 0).scale(1, 0.85, 1).rotateY(x * 7).translate(x, y, z), c));
+  }
+  for (const [x, y, z, r] of balls) {
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4 + x * 9;
+      const up = 0.05 + (i / 9) * 0.8;
+      const out = Math.sqrt(1 - up * up) * r * 0.9;
+      parts.push(paint(new IcosahedronGeometry(0.045, 0).translate(x + Math.sin(a) * out, y + up * r * 0.77, z + Math.cos(a) * out), '#c4302f'));
+    }
+  }
+  const bush = mergeGeometries(parts);
+  bush.computeVertexNormals();
+  return bush;
 }
 
 function boulder(): BufferGeometry {
@@ -101,7 +121,23 @@ export function makeScenery(): Group {
     at.updateMatrix();
     old.setMatrixAt(i, at.matrix);
   });
-  for (const m of [stones, inside, old]) { m.castShadow = true; m.receiveShadow = true; }
-  group.add(stones, inside, old, border);
+  const patches = Object.values(bearSpots).flat().filter((s) => s.need === 'food');
+  const each = 9;
+  const bushes = new InstancedMesh(berryBush(), solid, patches.length * each);
+  patches.forEach((s, j) => {
+    for (let i = 0; i < each; i++) {
+      const a = i * 2.4 + j;
+      const r = 1.6 + Math.sqrt(i / each) * 6.5;
+      const x = s.x + Math.sin(a) * r;
+      const z = s.z + Math.cos(a) * r;
+      at.position.set(x, groundAt(x, z) - 0.05, z);
+      at.rotation.set(0, a, 0);
+      at.scale.setScalar(0.9 + ((i * 0.618) % 1) * 0.55);
+      at.updateMatrix();
+      bushes.setMatrixAt(j * each + i, at.matrix);
+    }
+  });
+  for (const m of [stones, inside, old, bushes]) { m.castShadow = true; m.receiveShadow = true; }
+  group.add(stones, inside, old, bushes, border);
   return group;
 }

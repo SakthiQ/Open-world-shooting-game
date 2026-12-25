@@ -305,6 +305,34 @@ Spray does no damage. Animals smell you from three times as far, fading back to 
 
 After taking a pelt you can keep hunting the same day, or sleep until dawn.
 
+### How the bear behaves
+
+Two bears live around the meadow. An old bear in the west remembers where you scared it, as 3 of the valley's 8 do. A mother with one cub lives in the far east, and she does not. Each walks between berry bushes, water and thickets, and all start more than 100 metres from you.
+
+A bear that notices you from a distance runs. It stands its ground when you are close, when it is wounded, or when you are near its cub. Then it goes through these steps:
+
+1. **Warning.** It stands up and huffs for 3 seconds.
+2. **Bluff.** It rushes at you and stops 4 metres short.
+3. **Watching.** Stand still or back away slowly and its temper cools until it leaves. Run, or walk at it, and its temper rises.
+4. **Charge.** At full temper it roars and charges. A dash to the side at the last moment dodges the swipe.
+
+The shoulder bone stops an arrow, so aim just behind the front leg. Arrows pass by the cub, so it cannot be hunted.
+
+At zero health you wake at 5:30 the next morning with full health. You lose the pelts you were carrying. You keep your weapons, your saved money and everything the animals remember. Pelts turn into saved money when you sleep.
+
+| Item | Bear |
+| --- | --- |
+| Stands its ground within | 11 m, 28 m from a mother with her cub, 22 m when wounded |
+| Speed: running, bluffing, charging | 10, 8 and 9.5 m/s |
+| Temper at the start, out of 100 | 40 cornered, 55 with a cub, 60 wounded |
+| Temper each second | Falls 13 if you are still or backing away, rises 75 if you run, rises 45 if you walk at it |
+| Swipes before it leaves | 1 cornered, 2 with a cub or wounded |
+| Swipe reach | 2.2 m |
+| Leaves you alone afterward for | 40 seconds, unless you come within 5 m |
+| Hides after a scare | 1.5 hours |
+| Size | Old bear 1.0 to 1.3, mother 0.86 to 0.98 |
+| Bandages | 3 to start each day, 3 seconds standing still for each |
+
 ### Species values
 
 Size class decides which weapon suits an animal. Base value feeds the pelt price. Remembered animals are the ones that store memories of you.

@@ -5,6 +5,7 @@ import type { Cause } from '../rules/memory';
 import { distance } from '../rules/maths';
 import { compassPoint, read, type Sign } from '../rules/signs';
 import { scentReach } from '../rules/senses';
+import { Bear, type Stand } from '../rules/bear';
 import { Skunk } from '../rules/skunk';
 import type { Controls } from './controls';
 
@@ -17,6 +18,15 @@ export const find = <T extends Element>(selector: string): T => {
 const goalDistance = 10;
 const noticed: Record<Cause, string> = { sight: 'saw you', sound: 'heard you', scent: 'smelled you' };
 
+/** What to do about each thing a bear does. */
+const bearSays: Record<Stand, string> = {
+  none: 'The bear is leaving. Give it room.',
+  warning: 'The bear is warning you. Do not run. Stand still or back away slowly.',
+  bluff: 'It is rushing at you. Hold your ground.',
+  faceOff: 'It stopped. Stand still or back away slowly.',
+  charge: 'It is charging. Dash to the side.',
+};
+
 /** The few things worth knowing without looking away from the meadow. */
 export class Hud {
   private readonly root = find<HTMLElement>('#hud');
@@ -26,7 +36,8 @@ export class Hud {
     windName: find('#windName'), posture: find('#posture'), noise: find('#noise'),
     edges: find<HTMLElement>('#edges'), dot: find<HTMLElement>('#dot'),
     sign: find('#sign'), signTitle: find('#signTitle'), signDetail: find('#signDetail'),
-    prompt: find<HTMLElement>('#prompt'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
+    prompt: find<HTMLElement>('#prompt'), promptKey: find('#promptKey'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
+    hurt: find<HTMLElement>('#hurt'), health: find<HTMLElement>('#health'), healthName: find('#healthName'), healthBar: find<HTMLElement>('#healthBar'), bandages: find('#bandages'), mend: find<HTMLElement>('#mend'),
     kit: find<HTMLElement>('#kit'), stink: find<HTMLElement>('#stink'), stinkFor: find('#stinkFor'), stinkBar: find<HTMLElement>('#stinkBar'), haze: find<HTMLElement>('#haze'), arrows: find('#arrows'), focusBar: find<HTMLElement>('#focusBar'),
   };
   private closest = Infinity;
@@ -37,6 +48,10 @@ export class Hud {
   /** How far a skunk's warning had gone a moment ago. */
   private stage = 0;
   private haze = 0;
+  /** How red the edges still are from the last swipe. */
+  private sting = 0;
+  /** What each bear was doing a moment ago. */
+  private stands = new Map<Bear, Stand>();
   private toastLeft = 0;
   private wait = 0;
   /** What the hunter has worked out so far, which decides the next hint. */
@@ -51,8 +66,9 @@ export class Hud {
     this.close = false;
     this.ran.clear();
     this.found = { track: false, blood: false };
-    this.toastLeft = this.wait = this.stage = this.haze = 0;
-    this.parts.kit.hidden = mode !== 'hunt';
+    this.stands.clear();
+    this.toastLeft = this.wait = this.stage = this.haze = this.sting = 0;
+    this.parts.kit.hidden = this.parts.health.hidden = mode !== 'hunt';
     for (const part of ['next', 'closest'] as const) this.parts[part].textContent = '';
     this.parts.prompt.hidden = true;
   }
@@ -64,7 +80,7 @@ export class Hud {
 
     for (const animal of world.animals) {
       const running = animal.mood === 'fleeing';
-      if (running && !this.ran.has(animal) && animal.hits.length === 0 && distance(hunter, animal) < animal.species.ways.tellWithin) {
+      if (running && !this.ran.has(animal) && animal.hits.length === 0 && !animal.spared && !(animal instanceof Bear && (this.stands.get(animal) ?? 'none') !== 'none') && distance(hunter, animal) < animal.species.ways.tellWithin) {
         this.toast(`The ${animal.species.short.toLowerCase()} ${noticed[animal.lastCause]}`);
       }
       if (running) this.ran.add(animal);
@@ -87,6 +103,27 @@ export class Hud {
       if (what === 'sprayMissed') this.toast('It sprayed, but you were out of reach');
     }
 
+    for (const bear of world.animals) {
+      if (!(bear instanceof Bear)) continue;
+      const was = this.stands.get(bear) ?? 'none';
+      if (bear.stand !== was && bear.life !== 'dead' && distance(hunter, bear) < bear.species.ways.tellWithin) this.toast(bearSays[bear.stand]);
+      // The advice stays up for as long as it is needed.
+      if (bear.stand !== 'none' && this.parts.toast.textContent === bearSays[bear.stand]) this.toastLeft = Math.max(this.toastLeft, 0.4);
+      this.stands.set(bear, bear.stand);
+    }
+    for (const { what } of world.happenings) {
+      if (what === 'swiped') { this.sting = 1; this.toast('The bear swiped you'); }
+      if (what === 'dodged') this.toast('You dodged it');
+      if (what === 'bone') this.toast('The shoulder bone stopped the arrow. Aim just behind the front leg.');
+      if (what === 'bandaged') this.toast('That feels better');
+    }
+    this.sting = Math.max(0, this.sting - seconds / 1.2);
+    const { health } = hunter;
+    const full = health.points / tuning.health.full;
+    this.parts.hurt.style.opacity = String(Math.max(this.sting, full < 0.35 ? 0.35 : 0));
+    this.parts.healthBar.style.transform = `scaleX(${full})`;
+    this.parts.health.classList.toggle('low', full < 0.35);
+
     const stage = Math.max(0, ...world.animals.map((a) => (a instanceof Skunk ? a.stage : 0)));
     if (stage > this.stage) this.toast(stage === 1 ? 'The skunk is warning you. Back away slowly.' : stage === 2 ? 'Its tail is up. Back away now.' : 'It is about to spray');
     this.stage = stage;
@@ -101,7 +138,7 @@ export class Hud {
     this.parts.arrow.style.transform = `rotate(${controls.gaze.yaw - wind.direction + Math.PI}rad)`;
     this.parts.edges.style.opacity = String(focusShowing);
     this.parts.dot.style.opacity = String(Math.min(1, bow.draw * 1.6));
-    this.parts.promptBar.style.transform = `scaleX(${world.harvesting})`;
+    this.parts.promptBar.style.transform = `scaleX(${health.wrapping || world.harvesting})`;
     this.parts.focusBar.style.transform = `scaleX(${world.focus.charge})`;
     // Text changes a few times a second, which is quicker than anyone reads.
     this.wait -= seconds;
@@ -133,6 +170,12 @@ export class Hud {
     const { hunter, bow, signs, focus, clock } = world;
     set(this.parts.arrows, bow.arrows === 1 ? '1 arrow' : `${bow.arrows} arrows`);
 
+    const { health } = hunter;
+    set(this.parts.healthName, `Health ${Math.ceil(health.points)}`);
+    set(this.parts.bandages, health.bandages === 1 ? '1 bandage' : `${health.bandages || 'No'} bandages`);
+    const wrapping = health.wrapping > 0;
+    this.parts.mend.hidden = !health.canWrap || wrapping;
+
     const beside = world.carcassNearby();
     // Blood is plain to see up close. Everything else needs Tracking Focus.
     const near = signs.nearest(hunter, tuning.signs.readWithin, clock.total);
@@ -147,11 +190,12 @@ export class Hud {
     }
 
     const arrow = world.arrowNearby();
-    this.parts.prompt.hidden = !(beside || arrow);
-    set(this.parts.promptText, beside ? 'Hold to take the pelt' : 'Pick up the arrow');
+    this.parts.prompt.hidden = !(wrapping || beside || arrow);
+    set(this.parts.promptKey, wrapping ? 'B' : 'E');
+    set(this.parts.promptText, wrapping ? 'Keep still' : beside ? 'Hold to take the pelt' : 'Pick up the arrow');
 
     set(this.parts.next, beside ? '' : !world.quarry
-      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, short grass, old bare pines and dug-up earth. Hold F to search for tracks.'
+      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, short grass, old bare pines, dug-up earth and berry bushes. Hold F to search for tracks.'
       : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');
   }
 

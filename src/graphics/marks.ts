@@ -12,7 +12,7 @@ import type { Daylight } from './daylight';
 
 const most = 700;
 const seenFrom = 40;
-const shapes = { paw: -3, bound: -2, hop: -1, hoof: 0, blood: 1, dropping: 2, arrow: 3 };
+const shapes = { claws: -4, paw: -3, bound: -2, hop: -1, hoof: 0, blood: 1, dropping: 2, arrow: 3 };
 
 const blood: Record<Organ, { colour: Color; size: number }> = {
   heart: { colour: new Color('#6e0808'), size: 0.3 },
@@ -85,6 +85,16 @@ const fragment = /* glsl */ `
     }
     return all;
   }
+  /** One bear foot: a very wide pad, five big toes and short claws. */
+  float clawprint(vec2 p) {
+    float all = paw(p, vec2(0.0, -0.14), vec2(0.36, 0.2));
+    for (int i = -2; i <= 2; i++) {
+      float k = float(i);
+      all = max(all, paw(p, vec2(k * 0.155, 0.2 - k * k * 0.028), vec2(0.075, 0.095)));
+      all = max(all, paw(p, vec2(k * 0.165, 0.385 - k * k * 0.034), vec2(0.022, 0.055)));
+    }
+    return all;
+  }
   /** A squirrel's: big back feet spread in front, small front feet side by side behind. */
   float bound(vec2 p) {
     p.x = abs(p.x);
@@ -107,7 +117,7 @@ const fragment = /* glsl */ `
     return all;
   }
   void main() {
-    float shape = vMark.x < -2.5 ? pawprint(vUv) : vMark.x < -1.5 ? bound(vUv) : vMark.x < -0.5 ? hop(vUv) : vMark.x < 0.5 ? max(toe(vUv, 1.0), toe(vUv, -1.0))
+    float shape = vMark.x < -3.5 ? clawprint(vUv) : vMark.x < -2.5 ? pawprint(vUv) : vMark.x < -1.5 ? bound(vUv) : vMark.x < -0.5 ? hop(vUv) : vMark.x < 0.5 ? max(toe(vUv, 1.0), toe(vUv, -1.0))
       : vMark.x < 1.5 ? blot(vUv, vMark.z)
       : vMark.x < 2.5 ? pellets(vUv)
       : smoothstep(0.5, 0.42, length(vUv)) * smoothstep(0.32, 0.42, length(vUv));

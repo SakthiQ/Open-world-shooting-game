@@ -3,6 +3,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Animal } from '../rules/animal';
 import type { Kind } from '../rules/species';
 import type { World } from '../rules/world';
+import { BearModel } from './bearModel';
 import { DeerModel } from './deerModel';
 import type { Models } from './models';
 import { RabbitModel } from './rabbitModel';
@@ -17,7 +18,7 @@ export interface AnimalModel {
   update(seconds: number, animal: Animal): void;
 }
 
-const makers: Record<Kind, new (model: Object3D) => AnimalModel> = { deer: DeerModel, rabbit: RabbitModel, squirrel: SquirrelModel, skunk: SkunkModel };
+const makers: Record<Kind, new (model: Object3D) => AnimalModel> = { deer: DeerModel, rabbit: RabbitModel, squirrel: SquirrelModel, skunk: SkunkModel, bear: BearModel };
 
 /** Draws every animal, making another model whenever one more is needed. */
 export class Herd {
@@ -33,7 +34,7 @@ export class Herd {
       const nth = used[kind] ?? 0;
       used[kind] = nth + 1;
       const model = this.model(kind, nth);
-      if (calls.some((c) => c.from === animal && (c.sound === 'stamp' || c.sound === 'thump' || c.sound === 'scold'))) model.stamp();
+      if (calls.some((c) => c.from === animal && (c.sound === 'stamp' || c.sound === 'thump' || c.sound === 'scold' || c.sound === 'swat'))) model.stamp();
       model.update(seconds, animal);
     }
     for (const [kind, all] of Object.entries(this.made)) all.forEach((m, i) => { m.group.visible = i < (used[kind as Kind] ?? 0); });
