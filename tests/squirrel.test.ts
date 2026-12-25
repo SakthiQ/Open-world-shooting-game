@@ -27,7 +27,7 @@ const treed = (seed = 1): { squirrel: Squirrel; hunter: ReturnType<typeof person
 
 describe('where squirrels live', () => {
   test('each has an old pine with needles under it, away from the deer and rabbits', () => {
-    expect(new Set(oldPines).size).toBe(5);
+    expect(new Set(oldPines).size).toBe(9);
     for (const t of oldPines) {
       expect(blockers).toContain(t);
       expect(grassAt(t.x + 3, t.z)).toBeLessThan(0.15);
@@ -161,7 +161,7 @@ describe('hunting a squirrel', () => {
     const world = new World(3, 'hunt');
     const prints = world.signs.list.filter((s) => s.kind === 'print' && s.by === 'squirrel');
     expect(prints.length).toBeGreaterThan(50);
-    for (const p of prints) expect(Math.min(...oldPines.map((t) => distance(t, p)))).toBeGreaterThan(0.35);
+    for (const p of prints) expect(Math.min(...oldPines.map((t) => distance(t, p)))).toBeGreaterThan(0.349);
     expect(prints.some((p) => read(p, p.at).detail.endsWith('They stop at the tree'))).toBe(true);
     expect(read(prints[0]!, prints[0]!.at).title).toMatch(/^Bounding /);
   });

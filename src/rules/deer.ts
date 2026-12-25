@@ -1,6 +1,6 @@
 import { tuning } from '../settings/tuning';
 import type { Surroundings } from './animal';
-import { spots, type Need } from './meadow';
+import { spots, type Need, type Spot } from './meadow';
 import { Memory } from './memory';
 import { needAt as needThen, Roamer, type Day } from './roamer';
 import { species } from './species';
@@ -22,7 +22,7 @@ export const needAt = (hour: number): Need => needThen(hour, day);
 export class Deer extends Roamer {
   override readonly memory = new Memory();
 
-  constructor(x: number, z: number, random: () => number, size = 1) {
-    super(species.deer, { x, z }, random, size, { day, spots, ways: tuning.deer });
+  constructor(x: number, z: number, random: () => number, size = 1, places: readonly Spot[] = spots) {
+    super(species.deer, { x, z }, random, size, { day, spots: places, ways: tuning.deer });
   }
 }

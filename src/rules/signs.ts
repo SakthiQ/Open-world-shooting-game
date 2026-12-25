@@ -1,7 +1,7 @@
 import { tuning } from '../settings/tuning';
 import type { Organ } from './body';
 import { distance, type Point } from './maths';
-import { grassAt, creekAt, oldPines } from './meadow';
+import { byWater, grassAt, inWater, oldPines } from './meadow';
 import { species, type Kind, type Species } from './species';
 
 interface Mark extends Point {
@@ -19,8 +19,7 @@ export interface Blood extends Mark { kind: 'blood'; organ: Organ; spread: numbe
 export type Sign = Print | Dropping | Blood;
 
 const { signs } = tuning;
-const inWater = (x: number, z: number): boolean => Math.abs(z - creekAt(x)) < 2.6;
-const isMud = (x: number, z: number): boolean => Math.abs(z - creekAt(x)) < 9 && grassAt(x, z) < 0.45;
+const isMud = (x: number, z: number): boolean => byWater(x, z) && grassAt(x, z) < 0.45;
 
 export interface Walker extends Point { heading: number; speed: number; pose: string; size: number; bleeding: Organ | undefined; species?: Species; up?: number }
 

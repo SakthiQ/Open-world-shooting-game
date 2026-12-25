@@ -1,7 +1,8 @@
 import { tuning } from '../settings/tuning';
 import { worseOf, type Organ, type Pose } from './body';
 import { clamp, directionTo, distance, mix, radians, turn, turnTowards, type Point } from './maths';
-import { canSee, isTallGrass, keepClear, thickets } from './meadow';
+import { roundLogs } from './forest';
+import { canSee, isInside, isTallGrass, keepClear, thickets } from './meadow';
 import type { Cause, Memory } from './memory';
 import { hearingGain, scentPerBreath, sightGain, type Air, type Presence } from './senses';
 import type { Species } from './species';
@@ -50,6 +51,8 @@ export abstract class Animal {
   sounds: AnimalSound[] = [];
   /** Which home in the meadow is its own. When it is gone, another animal takes it. */
   homeNumber = 0;
+  /** Where it hides from trouble. */
+  covers: readonly Point[] = thickets;
   /** The hunt for this one animal, kept by the world. */
   hunt: { sinceHit?: number; lost: boolean; diedAt?: number; taken: boolean } = { lost: false, taken: false };
 
@@ -286,7 +289,7 @@ export abstract class Animal {
     const away = directionTo(danger, this);
     const score = (t: Point): number =>
       distance(t, danger) - Math.abs(turn(away, directionTo(this, t))) * 60 - (distance(t, this) < 30 ? 200 : 0);
-    return [...thickets].sort((a, b) => score(b) - score(a))[0]!;
+    return [...this.covers].sort((a, b) => score(b) - score(a))[0]!;
   }
 
   /** The best tall grass between two distances, on the far side from trouble. */
@@ -298,7 +301,7 @@ export abstract class Animal {
       for (let a = 0; a < 24; a++) {
         const way = (a / 24) * Math.PI * 2;
         const at = { x: this.x + Math.sin(way) * r, z: this.z + Math.cos(way) * r };
-        if (Math.hypot(at.x, at.z) > tuning.meadow.size / 2 - 15 || !isTallGrass(at.x, at.z)) continue;
+        if (!isInside(at, 15) || !isTallGrass(at.x, at.z)) continue;
         const score = distance(at, danger) - Math.abs(turn(away, way)) * 12 - r * 0.4;
         if (score > most) { most = score; best = at; }
       }
@@ -340,7 +343,8 @@ export abstract class Animal {
     this.look(this.heading, seconds, 2);
   }
 
-  protected moveTo(to: Point, speed: number, seconds: number, turning: number): void {
+  protected moveTo(target: Point, speed: number, seconds: number, turning: number): void {
+    const to = roundLogs(this, target, this.ways.girth);
     const towards = directionTo(this, to);
     this.heading = turnTowards(this.heading, towards, turning * seconds);
     // It slows for sharp turns, so it never circles its target.

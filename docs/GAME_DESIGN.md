@@ -207,7 +207,7 @@ Wind has a direction and strength that shift slowly, then swirl near cliffs and 
 | Bow shot | 15 m |
 | Gunshot | 600 m |
 
-Dry brush doubles footstep noise, and rain halves it. Carried weight slows you, tires you and deepens your own tracks.
+Dry brush doubles footstep noise, and rain halves it. Walking or running over brush also cracks a branch every 4 metres, heard from 60 metres. Crouching never cracks one. Carried weight slows you, tires you and deepens your own tracks.
 
 ### Tracks and weather
 
@@ -331,6 +331,21 @@ At zero health you wake at 5:30 the next morning with full health. You lose the 
 | Hides after a scare | 1.5 hours |
 | Size | Old bear 1.0 to 1.3, mother 0.86 to 0.98 |
 | Bandages | 3 to start each day, 3 seconds standing still for each |
+
+### The forest
+
+The forest is a circle 320 metres across, joined to the north side of the meadow. You walk in without a loading screen.
+
+| What is there | Amount |
+| --- | --- |
+| Tall pines, young firs | About 490 and 440 |
+| Fallen logs, which nobody can step over | 26 |
+| Dry brush | About a third of the ground |
+| Tall ferns, which hide you like tall grass | About a quarter of the ground |
+| Trails, always clear and quiet | 3 |
+| Glades for feeding | 3 large, and small ones for the rabbits and the skunk |
+
+Nothing sees through more than 55 metres of trees, so stalks start close. It is home to one deer that remembers you, one bear that does not, two rabbits, four squirrels and a skunk. When frightened, they hide in rings of young firs inside the forest.
 
 ### Camp, sleep and saving
 

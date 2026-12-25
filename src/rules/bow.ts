@@ -1,7 +1,7 @@
 import { tuning } from '../settings/tuning';
 import type { Animal } from './animal';
 import { clamp, type Point } from './maths';
-import { blockers, groundAt } from './meadow';
+import { blockersNear, groundAt } from './meadow';
 import type { Air } from './senses';
 
 const { bow } = tuning;
@@ -72,5 +72,5 @@ export function fly(a: Arrow, seconds: number, wind: Air): void {
 export const hasLanded = (a: Arrow): boolean => a.y <= groundAt(a.x, a.z) || insideSomething(a, a.y);
 
 const insideSomething = (p: Point, y: number): boolean =>
-  blockers.some((b) => Math.abs(p.x - b.x) < b.radius && Math.abs(p.z - b.z) < b.radius
+  blockersNear(p.x, p.z).some((b) => Math.abs(p.x - b.x) < b.radius && Math.abs(p.z - b.z) < b.radius
     && Math.hypot(p.x - b.x, p.z - b.z) < b.radius && y < groundAt(b.x, b.z) + b.height);

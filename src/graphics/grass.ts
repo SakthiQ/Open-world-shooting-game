@@ -30,7 +30,7 @@ export class Grass {
     this.material = new ShaderMaterial({
       side: DoubleSide,
       uniforms: {
-        heights: { value: maps.heights }, colours: { value: maps.colours }, span: { value: mapSpan },
+        heights: { value: maps.heights }, colours: { value: maps.colours }, span: { value: new Vector3(mapSpan.x, mapSpan.z, mapSpan.middle) },
         hunter: { value: new Vector3() }, reach: { value: 60 }, nearReach: { value: nearReach }, farShare: { value: farShare },
         windTo: { value: new Vector2() }, windSpeed: { value: 0 }, blown: { value: this.blown }, time: { value: 0 },
         light: { value: light.light }, strength: { value: 1 }, from: { value: light.from },
@@ -43,7 +43,8 @@ export class Grass {
         uniform sampler2D heights, colours;
         uniform vec3 hunter;
         uniform vec2 windTo, blown;
-        uniform float span, reach, nearReach, farShare, windSpeed, time;
+        uniform vec3 span;
+        uniform float reach, nearReach, farShare, windSpeed, time;
         varying vec3 vColour;
         varying float vUp;
         varying float vFar;
@@ -58,7 +59,7 @@ export class Grass {
 
         void main() {
           vec2 root = (modelMatrix * vec4(place.x, 0.0, place.y, 1.0)).xz;
-          vec2 uv = root / span + 0.5;
+          vec2 uv = (root - vec2(0.0, span.z)) / span.xy + 0.5;
           vec4 here = texture2D(heights, uv);
           float away = distance(root, hunter.xz);
 

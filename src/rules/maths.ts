@@ -25,6 +25,16 @@ export const turn = (from: number, to: number): number => {
 export const turnTowards = (from: number, to: number, most: number): number =>
   from + clamp(turn(from, to), -most, most);
 
+/** How strongly the nearest of some places covers a point: 1 within one distance, fading to 0 at another. */
+export function covered(places: readonly Point[], x: number, z: number, inner: number, outer: number): number {
+  let most = 0;
+  for (const p of places) {
+    if (Math.abs(p.x - x) >= outer || Math.abs(p.z - z) >= outer) continue;
+    most = Math.max(most, 1 - smoothstep(inner, outer, Math.hypot(x - p.x, z - p.z)));
+  }
+  return most;
+}
+
 /** Repeatable random numbers, so a test always plays out the same way. */
 export interface Luck { (): number; /** Starting again from this gives the same numbers from here on. */ readonly state: number }
 export function randomFrom(seed: number): Luck {

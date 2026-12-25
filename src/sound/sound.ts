@@ -72,6 +72,7 @@ export class Sound {
       const loud = hunter.running ? 0.3 : hunter.crouched ? 0.045 : 0.13;
       this.burst(loud, 420, 0.09);
       if (hunter.inTallGrass) this.burst(loud * 0.6, 3200, 0.16);
+      if (hunter.onBrush) for (let i = 0; i < 3; i++) this.burst(loud * 0.9, 1800 + i * 900, 0.03, 0, i * 0.035);
     }
 
     const facing = yaw + Math.PI;
@@ -93,7 +94,8 @@ export class Sound {
 
     for (const { what, to } of world.happenings) {
       const { near, side } = to ? from(to) : { near: 0, side: 0 };
-      if (what === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
+      if (what === 'cracked') { this.burst(0.5, 1400, 0.05); this.burst(0.3, 3000, 0.09, 0, 0.012); }
+      else if (what === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
       else if (what === 'hit') this.burst(0.25 + near * 0.6, 150, 0.16, side);
       else if (what === 'landed') this.burst(0.12, 700, 0.07);
       else if (what === 'fell') this.burst(near * (to ? voices[to.species.kind].falls : 0), 90, 0.4, side);

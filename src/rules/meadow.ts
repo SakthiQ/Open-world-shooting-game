@@ -1,5 +1,9 @@
 import { tuning } from '../settings/tuning';
-import { directionTo, distance, mix, noise, randomFrom, smoothstep, type Point } from './maths';
+import {
+  brushAt, brookAt, forestBearSpots, forestBlockers, forestDiggings, forestGrassAt, forestOldPines, forestSpots, forestThickets, forestWarrens,
+  gladeAt, skunkRock, toBrook, underTrees,
+} from './forest';
+import { covered, directionTo, distance, mix, noise, randomFrom, smoothstep, type Point } from './maths';
 
 export type Need = 'food' | 'water' | 'bed';
 
@@ -7,9 +11,12 @@ export type Need = 'food' | 'water' | 'bed';
 export interface Spot extends Point { need: Need; name: string; backup: boolean }
 
 /** Something solid enough to hide behind. */
-export interface Blocker extends Point { radius: number; height: number; kind: 'rock' | 'tree' | 'camp' }
+export interface Blocker extends Point { radius: number; height: number; kind: 'rock' | 'tree' | 'camp' | 'pine' | 'fir' | 'log' }
+
+export { brushAt, forestSpots, forestThickets };
 
 const half = tuning.meadow.size / 2;
+const { forest } = tuning;
 
 /** The creek wanders from west to east. This is its middle at a given x. */
 export const creekAt = (x: number): number => 20 * Math.sin(x / 60) - 10;
@@ -40,15 +47,22 @@ export const thickets: readonly Point[] = [
 
 /** A rabbit's home: two patches it keeps nibbled short, and tall grass where it rests. */
 export interface Warren { lawn: Point; patch: Point; form: Point }
-export const warrens: readonly Warren[] = [
+const meadowWarrens: readonly Warren[] = [
   { lawn: { x: 0, z: -105 }, patch: { x: 0, z: -59 }, form: { x: -7, z: -82 } },
   { lawn: { x: 95, z: -45 }, patch: { x: 95, z: -7 }, form: { x: 111, z: -63 } },
   { lawn: { x: -10, z: 95 }, patch: { x: -10, z: 133 }, form: { x: 14, z: 94 } },
   { lawn: { x: -110, z: 60 }, patch: { x: -110, z: 98 }, form: { x: -128, z: 44 } },
 ];
-const lawns = warrens.flatMap((w) => [w.lawn, w.patch]);
+export const warrens: readonly Warren[] = [...meadowWarrens, ...forestWarrens];
+const edges = (list: readonly Warren[]): Point[] => list.flatMap((w) => [w.lawn, w.patch]);
+const meadowLawns = edges(meadowWarrens);
+const forestLawns = edges(forestWarrens);
+/** North of here, only the forest's own places matter. South of it, only the meadow's. */
+const isNorth = (z: number): boolean => z > forest.begins;
+
 /** Where bears go. The old bear has a second choice of everything, because it remembers. */
-export const bearSpots: Record<'old' | 'mother', readonly Spot[]> = {
+export const bearSpots: Record<'old' | 'mother' | 'forest', readonly Spot[]> = {
+  forest: forestBearSpots,
   old: [
     spot('food', 'South berries', false, -90, -100),
     spot('food', 'West berries', true, -140, 75),
@@ -67,25 +81,66 @@ export const bearSpots: Record<'old' | 'mother', readonly Spot[]> = {
 /** How much the rabbits have nibbled the grass here, from 0 to 1. */
 export const lawnAt = (x: number, z: number): number => {
   const { lawnRadius } = tuning.meadow;
-  return Math.max(...lawns.map((l) => 1 - smoothstep(lawnRadius, lawnRadius + 4, distance({ x, z }, l))));
+  return covered(isNorth(z) ? forestLawns : meadowLawns, x, z, lawnRadius, lawnRadius + 4);
 };
 
 const toCreek = (x: number, z: number): number => Math.abs(z - creekAt(x)) / Math.hypot(1, Math.cos(x / 60) / 3);
 
+/** Metres outside the valley floor, or less than zero inside it. */
+const beyond = (x: number, z: number): number =>
+  Math.min(Math.hypot(x, z) - half, Math.hypot(x - forest.x, z - forest.z) - forest.radius);
+/** True at least this far in from the edge of the valley floor. */
+export const isInside = (p: Point, inset: number): boolean => beyond(p.x, p.z) <= -inset;
+/** Brings a point back to where it can be reached. */
+export function keepInside(p: Point, inset: number): void {
+  if (isInside(p, inset)) return;
+  const toMeadow = Math.hypot(p.x, p.z) - half <= Math.hypot(p.x - forest.x, p.z - forest.z) - forest.radius;
+  const middle = toMeadow ? { x: 0, z: 0 } : forest;
+  const reach = (toMeadow ? half : forest.radius) - inset;
+  const out = Math.hypot(p.x - middle.x, p.z - middle.z);
+  p.x = middle.x + ((p.x - middle.x) * reach) / out;
+  p.z = middle.z + ((p.z - middle.z) * reach) / out;
+}
+
 /** The ground before the creek cuts into it. */
 const rolling = (x: number, z: number): number => {
-  const out = Math.hypot(x, z);
+  const out = half + beyond(x, z);
   return 5 * noise(x / 85 + 7, z / 85 + 3) + 1.6 * noise(x / 32, z / 32 + 9)
     + 26 * smoothstep(half - 5, half + 150, out) * (0.6 + 0.8 * noise(x / 70, z / 70));
 };
 
 export const groundAt = (x: number, z: number): number =>
-  rolling(x, z) - 1.15 * Math.exp(-((toCreek(x, z) / 3.2) ** 2));
+  rolling(x, z) - (z > 230 ? 0.8 * Math.exp(-((toBrook(x, z) / 1.9) ** 2)) : 1.15 * Math.exp(-((toCreek(x, z) / 3.2) ** 2)));
+
+/** Standing in the creek or the brook, where no tracks last. */
+export const inWater = (x: number, z: number): boolean => (z > 230 ? toBrook(x, z) < 1.3 : Math.abs(z - creekAt(x)) < 2.6);
+/** The soft ground beside them. */
+export const byWater = (x: number, z: number): boolean => (z > 230 ? toBrook(x, z) < 4 : Math.abs(z - creekAt(x)) < 9);
 
 export const waterAt = (x: number): number => rolling(x, creekAt(x)) - 0.75;
+export const brookWaterAt = (x: number): number => rolling(x, brookAt(x)) - 0.5;
 
 /** How tall the grass is, from 0 in the creek to about 1.2. */
 export function grassAt(x: number, z: number): number {
+  const under = underTrees(x, z);
+  if (under <= 0) return meadowGrassAt(x, z);
+  const height = trimmed(forestGrassAt(x, z), x, z);
+  return under >= 1 ? height : mix(meadowGrassAt(x, z), height, under);
+}
+
+/** Kept short by rabbits, skunks and fallen needles. */
+function trimmed(grown: number, x: number, z: number): number {
+  let height = grown;
+  const lawn = lawnAt(x, z);
+  if (lawn > 0) height = mix(height, Math.min(height, tuning.meadow.lawnGrass), lawn);
+  const dug = dugAt(x, z);
+  if (dug > 0) height = mix(height, Math.min(height, tuning.meadow.dugGrass), dug);
+  const needles = needlesAt(x, z);
+  if (needles > 0) height = mix(height, Math.min(height, tuning.meadow.needleGrass), needles);
+  return height;
+}
+
+function meadowGrassAt(x: number, z: number): number {
   const patches = noise(x / 26 + 40, z / 26 + 11) * 0.7 + noise(x / 9 + 4, z / 9 + 80) * 0.3;
   let tall = smoothstep(0.4, 0.52, patches);
   for (const s of spots) {
@@ -96,13 +151,7 @@ export function grassAt(x: number, z: number): number {
   }
   const creek = toCreek(x, z);
   tall *= smoothstep(4, 8, creek);
-  let height = 0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5));
-  const lawn = lawnAt(x, z);
-  if (lawn > 0) height = mix(height, Math.min(height, tuning.meadow.lawnGrass), lawn);
-  const dug = dugAt(x, z);
-  if (dug > 0) height = mix(height, Math.min(height, tuning.meadow.dugGrass), dug);
-  const needles = needlesAt(x, z);
-  if (needles > 0) height = mix(height, Math.min(height, tuning.meadow.needleGrass), needles);
+  let height = trimmed(0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5)), x, z);
   const trodden = campAt(x, z);
   if (trodden > 0) height = mix(height, Math.min(height, tuning.camp.grass), trodden);
   return height * smoothstep(2.2, 3.6, creek);
@@ -115,12 +164,12 @@ export const trunkAt = (tree: Tree, up: number): number => mix(0.35, 0.2, Math.m
 
 export const isTallGrass = (x: number, z: number): boolean => grassAt(x, z) >= tuning.meadow.tallGrass;
 
-export const blockers: readonly Blocker[] = makeBlockers();
+export const blockers: readonly Blocker[] = [...makeBlockers(), ...forestBlockers];
 
 /** A skunk's home: a bed beside a rock where it sleeps out the day, and two places it digs for grubs. */
 export interface Den { bed: Point; evening: Point; morning: Point }
-const den = (rock: number, evening: Point, morning: Point): Den => {
-  const r = blockers[rock]!;
+const den = (rock: number | Blocker, evening: Point, morning: Point): Den => {
+  const r = typeof rock === 'number' ? blockers[rock]! : rock;
   const way = directionTo(r, evening);
   const out = r.radius + 0.45;
   return { bed: { x: r.x + Math.sin(way) * out, z: r.z + Math.cos(way) * out }, evening, morning };
@@ -129,20 +178,22 @@ export const dens: readonly Den[] = [
   den(21, { x: 67, z: -112 }, { x: 52, z: -138 }),
   den(18, { x: -64, z: 102 }, { x: -63, z: 132 }),
   den(0, { x: -140, z: -61 }, { x: -114, z: -46 }),
+  den(skunkRock, ...forestDiggings),
 ];
-const diggings = dens.flatMap((d) => [d.evening, d.morning]);
+const diggings = dens.slice(0, -1).flatMap((d) => [d.evening, d.morning]);
 /** How torn up the ground is, from 0 to 1. */
 export function dugAt(x: number, z: number): number {
   const { dugRadius } = tuning.meadow;
-  return Math.max(...diggings.map((p) => 1 - smoothstep(dugRadius - 1.5, dugRadius + 1.5, distance({ x, z }, p))));
+  return covered(isNorth(z) ? forestDiggings : diggings, x, z, dugRadius - 1.5, dugRadius + 1.5);
 }
 
 /** Picked from the lone trees, to be well apart and clear of where the deer feeds. */
-export const oldPines: readonly Tree[] = [2, 6, 10, 13, 14].map((i) => blockers.filter((b) => b.kind === 'tree')[i]!);
+const meadowPines: readonly Tree[] = [2, 6, 10, 13, 14].map((i) => blockers.filter((b) => b.kind === 'tree')[i]!);
+export const oldPines: readonly Tree[] = [...meadowPines, ...forestOldPines];
 /** How thickly fallen needles cover the ground, from 0 to 1. */
 export function needlesAt(x: number, z: number): number {
   const { needleRadius } = tuning.meadow;
-  return Math.max(...oldPines.map((t) => 1 - smoothstep(needleRadius - 1, needleRadius + 2, distance({ x, z }, t))));
+  return covered(isNorth(z) ? forestOldPines : meadowPines, x, z, needleRadius - 1, needleRadius + 2);
 }
 
 function makeBlockers(): Blocker[] {
@@ -188,10 +239,17 @@ export function canSee(a: Point, aEye: number, b: Point, bEye: number): boolean 
   const dx = (b.x - a.x) / length;
   const dz = (b.z - a.z) / length;
 
+  const throughTrees = Math.max(a.z, b.z) > forest.begins;
+  let trees = 0;
   for (let d = 5; d < length - 1; d += 5) {
+    if (throughTrees) {
+      const [x, z] = [a.x + dx * d, a.z + dz * d];
+      const under = underTrees(x, z);
+      if (under > 0 && (trees += 5 * under * (1 - gladeAt(x, z))) > forest.seeThrough) return false;
+    }
     if (groundAt(a.x + dx * d, a.z + dz * d) > from + ((to - from) * d) / length) return false;
   }
-  for (const o of blockers) {
+  for (const o of blockersAlong(a, dx, dz, length)) {
     const along = (o.x - a.x) * dx + (o.z - a.z) * dz;
     if (along <= 0.3 || along >= length - 0.3) continue;
     const aside = Math.abs((o.x - a.x) * dz - (o.z - a.z) * dx);
@@ -203,7 +261,7 @@ export function canSee(a: Point, aEye: number, b: Point, bEye: number): boolean 
 /** The rocks and trees near each square of the meadow, so nobody has to check all of them. */
 const square = 8;
 const nearby = new Map<number, readonly Blocker[]>();
-function blockersNear(x: number, z: number): readonly Blocker[] {
+export function blockersNear(x: number, z: number): readonly Blocker[] {
   const i = Math.floor(x / square);
   const j = Math.floor(z / square);
   const key = i * 4096 + j;
@@ -215,6 +273,17 @@ function blockersNear(x: number, z: number): readonly Blocker[] {
     nearby.set(key, found);
   }
   return found;
+}
+
+/** Everything solid close to a line. */
+function* blockersAlong(a: Point, dx: number, dz: number, length: number): Generator<Blocker> {
+  let last: readonly Blocker[] | undefined;
+  for (let d = 0; d < length + square / 2; d += square / 2) {
+    const at = Math.min(d, length);
+    const near = blockersNear(a.x + dx * at, a.z + dz * at);
+    if (near !== last) yield* near;
+    last = near;
+  }
 }
 
 /** Moves a point out of anything solid, sliding around it rather than stopping. */
@@ -232,7 +301,5 @@ export function keepClear(p: Point, body: number, towards: Point): void {
     p.x = o.x + nx * gap - nz * side * slide;
     p.z = o.z + nz * gap + nx * side * slide;
   }
-  const edge = half - 6;
-  const out = Math.hypot(p.x, p.z);
-  if (out > edge) { p.x *= edge / out; p.z *= edge / out; }
+  keepInside(p, 6);
 }
