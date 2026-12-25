@@ -1,12 +1,14 @@
 """Builds the game's models in Blender and exports them as .glb.
 
     python -m venv .venv && .venv/bin/pip install bpy scikit-image
-    .venv/bin/python tools/models/build.py
+    .venv/bin/python tools/models/build.py           # every model
+    .venv/bin/python tools/models/build.py rabbit    # only the ones named
 
 Writes src/models/*.glb for the game and models/*.blend to open in Blender.
 Positions use the game's axes: x is left, y is up and z is forward, in metres.
 """
 import math
+import sys
 from pathlib import Path
 
 import bpy
@@ -256,18 +258,42 @@ def coat(p):
     return colours
 
 
-def soft_weights(p, parts):
+def soft_weights(p, parts, soft=0.016):
     """Each point follows the bones of the shapes nearest to it."""
     bones = sorted({q.bone for q in parts})
     pull = np.zeros((len(p), len(bones)))
     for q in parts:
-        pull[:, bones.index(q.bone)] += np.exp(-np.maximum(q.gap(p), -0.02) / 0.016)
+        pull[:, bones.index(q.bone)] += np.exp(-np.maximum(q.gap(p), -0.02) / soft)
     return bones, pull / pull.sum(1, keepdims=True)
 
 
 def follow(thing, bone):
     group = thing.vertex_groups.new(name=bone)
     group.add(range(len(thing.data.vertices)), 1.0, "REPLACE")
+
+
+def rig(pieces, bones, name):
+    """Joins the pieces, hangs them on a skeleton and saves the model."""
+    whole = join(pieces, name)
+    whole.data.materials.clear()
+    whole.data.materials.append(paint_material())
+
+    frame = bpy.data.armatures.new("skeleton")
+    skeleton = bpy.data.objects.new("skeleton", frame)
+    bpy.context.collection.objects.link(skeleton)
+    bpy.context.view_layer.objects.active = skeleton
+    bpy.ops.object.mode_set(mode="EDIT")
+    for joint, (at, parent) in bones.items():
+        bone = frame.edit_bones.new(joint)
+        head = to_blender(at)
+        # Every bone points straight up, so turning it in the game is simple.
+        bone.head, bone.tail, bone.roll = head, head + np.array([0, 0, 0.08]), 0
+        if parent:
+            bone.parent = frame.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    whole.parent = skeleton
+    whole.modifiers.new("skeleton", "ARMATURE").object = skeleton
+    export(name)
 
 
 def build_deer():
@@ -334,26 +360,113 @@ def build_deer():
     # White underneath, which only shows when the tail goes up.
     extra(ball("flag", np.array(hang) + [0, -0.125, -0.014], (0.062, 0.145, 0.016)), "tail", "#efe8d8")
 
-    whole = join([body, *extras], "deer")
-    whole.data.materials.clear()
-    whole.data.materials.append(paint_material())
+    rig([body, *extras], BONES, "deer")
 
-    frame = bpy.data.armatures.new("skeleton")
-    skeleton = bpy.data.objects.new("skeleton", frame)
-    bpy.context.collection.objects.link(skeleton)
-    bpy.context.view_layer.objects.active = skeleton
-    bpy.ops.object.mode_set(mode="EDIT")
-    for name, (at, parent) in BONES.items():
-        bone = frame.edit_bones.new(name)
-        head = to_blender(at)
-        # Every bone points straight up, so turning it in the game is simple.
-        bone.head, bone.tail, bone.roll = head, head + np.array([0, 0, 0.08]), 0
-        if parent:
-            bone.parent = frame.edit_bones[parent]
-    bpy.ops.object.mode_set(mode="OBJECT")
-    whole.parent = skeleton
-    whole.modifiers.new("skeleton", "ARMATURE").object = skeleton
-    export("deer")
+
+# --- The rabbit ---------------------------------------------------------------
+
+R_NECK = np.array([0, 0.17, 0.11])
+R_HEAD = R_NECK + 0.11 * np.array([0, math.cos(0.6), math.sin(0.6)])
+RABBIT_BONES = {
+    # The body turns about the hips, so the rabbit can sit up.
+    "body": ((0, 0.12, -0.09), None), "head": (R_NECK, "body"), "tail": ((0, 0.16, -0.18), "body"),
+}
+for side, name in ((1, "L"), (-1, "R")):
+    RABBIT_BONES[f"ear{name}"] = (R_HEAD + [side * 0.02, 0.036, -0.012], "head")
+    RABBIT_BONES[f"front{name}"] = ((side * 0.038, 0.14, 0.095), "body")
+    RABBIT_BONES[f"back{name}"] = ((side * 0.05, 0.13, -0.09), "body")
+    RABBIT_BONES[f"foot{name}"] = ((side * 0.06, 0.035, -0.125), f"back{name}")
+
+
+def rabbit_parts():
+    parts = [
+        Part((0, 0.155, 0.075), 0.07, (0, 0.165, -0.05), 0.088, "body", 0.84, 0.05),
+        Part((0, 0.165, -0.05), 0.09, (0, 0.135, -0.13), 0.082, "body", 0.88, 0.05),
+        Part((0, 0.17, 0.09), 0.058, R_HEAD - [0, 0.02, 0.012], 0.043, "head", 0.88, 0.035),
+        Part(R_HEAD, 0.043, R_HEAD + [0, -0.012, 0.055], 0.028, "head", 0.86, 0.025),
+        Part(R_HEAD + [0, -0.018, 0.02], 0.034, R_HEAD + [0, -0.022, 0.05], 0.024, "head", 0.95, 0.02),
+    ]
+    for x, name in ((1, "L"), (-1, "R")):
+        parts += [
+            Part((x * 0.036, 0.125, 0.085), 0.032, (x * 0.036, 0.05, 0.11), 0.017, f"front{name}", 0.85, 0.02),
+            Part((x * 0.036, 0.05, 0.11), 0.016, (x * 0.036, 0.014, 0.135), 0.015, f"front{name}", 1, 0.01),
+            Part((x * 0.05, 0.12, -0.1), 0.066, (x * 0.062, 0.07, -0.05), 0.043, f"back{name}", 0.66, 0.025),
+            Part((x * 0.06, 0.035, -0.12), 0.022, (x * 0.062, 0.017, -0.01), 0.017, f"foot{name}", 0.95, 0.012),
+        ]
+    return parts
+
+
+def rabbit_coat(p):
+    brown, back, pale = linear("#94795a"), linear("#6a543f"), linear("#e4d9c3")
+    rust, dark = linear("#a5673c"), linear("#2b221c")
+    colours = np.tile(brown, (len(p), 1))
+
+    def blend(to, amount):
+        nonlocal colours
+        a = np.clip(amount, 0, 1)[:, None]
+        colours = colours * (1 - a) + to * a
+
+    x, y, z = p.T
+    ahead = z - R_HEAD[2]
+    blend(back, (y - 0.2) / 0.05 * (z < 0.1) * 0.85)
+    blend(pale, np.where((z < 0.1) & (np.abs(x) < 0.05), (0.095 - y) / 0.03, 0))
+    blend(rust, np.where((z > 0.06) & (z < 0.15) & (y > 0.2), 0.75, 0))
+    blend(pale, np.where((ahead > -0.05) & (y < R_HEAD[1] - 0.03) & (y > 0.13) & (z > 0.13), 0.85, 0))
+    blend(pale, np.where((ahead > 0.055) & (y < R_HEAD[1] - 0.008), 0.6, 0))
+    blend(dark, np.where((ahead > 0.076) & (y > R_HEAD[1] - 0.02), 0.8, 0))
+    blend(pale, np.where(y < 0.03, 0.45, 0))
+    return colours
+
+
+def build_rabbit():
+    fresh_scene()
+    parts = rabbit_parts()
+    body = make("coat", *sculpt(parts, 0.006))
+    simplify(body, 1000)
+    p = points(body)
+    paint(body, rabbit_coat(p))
+    bones, pull = soft_weights(p, parts, 0.007)
+    for b, name in enumerate(bones):
+        group = body.vertex_groups.new(name=name)
+        for i in np.nonzero(pull[:, b] > 0.04)[0]:
+            group.add([int(i)], float(pull[i, b]), "REPLACE")
+
+    extras = []
+    for side, name in ((1, "L"), (-1, "R")):
+        root = RABBIT_BONES[f"ear{name}"][0]
+        out = np.array([side * 0.2, 1, -0.16])
+        out /= np.linalg.norm(out)
+        wide = np.array([math.cos(0.5), 0, -side * math.sin(0.5)])
+        cup = np.cross(wide, out)
+        cup *= np.sign(cup[2])
+        verts, faces = [], []
+        shape = [(-0.01, 0.011), (0.035, 0.021), (0.085, 0.024), (0.125, 0.016), (0.15, 0.001)]
+        for along, half in shape:
+            c = root + out * along
+            verts += [c - wide * half + cup * 0.008, c - cup * 0.007, c + wide * half + cup * 0.008]
+        for i in range(len(shape) - 1):
+            for s in range(2):
+                a = i * 3 + s
+                faces += [[a, a + 1, a + 4], [a, a + 4, a + 3]]
+        n = len(verts)
+        verts += [v - cup * 0.006 for v in verts]
+        faces += [[f[2] + n, f[1] + n, f[0] + n] for f in faces]
+        ear = make(f"ear{name}", np.array(verts), faces)
+        inner, outer, tip = linear("#c99a86"), linear("#7a614a"), linear("#33291f")
+        paint(ear, [inner] * n + [tip if i // 3 >= 3 else outer for i in range(n)])
+        follow(ear, f"ear{name}")
+        extras.append(ear)
+
+        eye = ball(f"eye{name}", R_HEAD + [side * 0.034, 0.01, 0.022], (0.007, 0.0115, 0.012))
+        flat(eye, "#15100c")
+        follow(eye, "head")
+        extras.append(eye)
+
+    tail = ball("tail", np.array(RABBIT_BONES["tail"][0]) + [0, 0.008, -0.04], (0.031, 0.033, 0.03))
+    flat(tail, "#f3ede0")
+    follow(tail, "tail")
+    extras.append(tail)
+    rig([body, *extras], RABBIT_BONES, "rabbit")
 
 
 # --- The bow, an arrow and gloved hands ----------------------------------------
@@ -443,5 +556,6 @@ def build_hunter():
 
 
 if __name__ == "__main__":
-    build_deer()
-    build_hunter()
+    builders = {"deer": build_deer, "rabbit": build_rabbit, "hunter": build_hunter}
+    for model in sys.argv[1:] or builders:
+        builders[model]()

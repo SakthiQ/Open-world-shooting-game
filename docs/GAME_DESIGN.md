@@ -249,6 +249,22 @@ There are eight tiers. The first four are hunted for food and trade. From Legend
 | 7. Ghost | Something that leaves no tracks or scent | The Pale Pack, wolves seen only in fog | Fog, midnight, a place where something died | Leads to secrets |
 | 8. Extinct | Believed gone from the wild | The Carrow elk, wild passenger pigeons, a mammoth in the high ice | Tom’s notebook, late story | Proof, and the ending |
 
+### How the rabbit behaves
+
+Four rabbits live in the meadow. Each has two lawns, where it nibbles the grass short, and a patch of tall grass where it rests from 9:30 to 15:30. It feeds in short hops, sits up when it notices something, thumps once and presses itself flat when alarmed, then bolts in zigzags to tall grass. It never remembers you.
+
+| Item | Rabbit | Deer |
+| --- | --- | --- |
+| Sees and smells you from | 40% of the usual distance | The usual distance |
+| Hopping or walking speed | 1.5 m/s | 1.3 m/s |
+| Fleeing speed | 11 m/s, swerving 48° either way | 14 m/s, straight |
+| Stays hidden | 0.7 game hours | 2.5 game hours |
+| Runs and lives after a wound | A quarter as far and as long | See Hits |
+| Survives a muscle hit | 3 times in 10 | 4 times in 5 |
+| Size | × 0.9 to 1.2 | × 0.9 to 1.2 |
+
+After taking a pelt you can keep hunting the same day, or sleep until dawn.
+
 ### Species values
 
 Size class decides which weapon suits an animal. Base value feeds the pelt price. Remembered animals are the ones that store memories of you.

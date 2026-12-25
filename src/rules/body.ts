@@ -62,6 +62,42 @@ export interface Anatomy {
 }
 export const deerAnatomy: Anatomy = { stance, shapes, chest: 0.93, box: v(0.6, 2, 1.4) };
 
+const small = { base: v(0, 0.17, 0.11), neck: 0.11 };
+
+/** A rabbit, sitting hunched the way it usually does. The shapes are a little generous, because it is a tiny target. */
+export const rabbitAnatomy: Anatomy = {
+  stance: {
+    walk: { low: 0, neck: 0.75 },
+    graze: { low: 0.01, neck: 1.75 },
+    drink: { low: 0.01, neck: 1.75 },
+    rest: { low: 0.045, neck: 0.9 },
+    watch: { low: -0.045, neck: 0.25 },
+    check: { low: 0, neck: 0.5 },
+    stamp: { low: 0, neck: 0.5 },
+    run: { low: 0, neck: 1.05 },
+    hide: { low: 0.05, neck: 1.2 },
+    down: { low: 0.06, neck: 1.5 },
+    dead: { low: 0.075, neck: 1.3 },
+  },
+  shapes: (neck) => {
+    const { base } = small;
+    const head = v(0, base.y + Math.cos(neck) * small.neck, base.z + Math.sin(neck) * small.neck);
+    const nose = v(0, head.y - 0.02, head.z + 0.07);
+    return [
+      { organ: 'heart', from: v(0, 0.13, 0.09), to: v(0, 0.13, 0.06), radius: 0.032, narrow: 1 },
+      { organ: 'lungs', from: v(0, 0.16, 0.09), to: v(0, 0.17, 0), radius: 0.052, narrow: 1 },
+      { organ: 'spine', from: v(0, 0.235, 0.06), to: v(0, 0.24, -0.14), radius: 0.014, narrow: 1 },
+      { organ: 'spine', from: head, to: v(0, mix(head.y, nose.y, 0.4), mix(head.z, nose.z, 0.4)), radius: 0.035, narrow: 1 },
+      { organ: 'liver', from: v(0, 0.15, -0.03), to: v(0, 0.15, -0.06), radius: 0.045, narrow: 1 },
+      { organ: 'muscle', from: v(0, 0.16, 0.09), to: v(0, 0.15, -0.13), radius: 0.1, narrow: 0.9 },
+      { organ: 'muscle', from: base, to: head, radius: 0.055, narrow: 0.9 },
+      { organ: 'muscle', from: head, to: nose, radius: 0.045, narrow: 0.9 },
+    ];
+  },
+  chest: 0.16,
+  box: v(0.2, 0.5, 0.45),
+};
+
 /** Most serious first. An arrow that passes through several counts as the worst of them. */
 const worst: readonly Organ[] = ['heart', 'lungs', 'spine', 'liver', 'muscle'];
 export const worseOf = (a: Organ, b: Organ): Organ => (worst.indexOf(a) <= worst.indexOf(b) ? a : b);

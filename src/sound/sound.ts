@@ -1,6 +1,14 @@
 import { clamp, directionTo, distance, turn } from '../rules/maths';
 import type { Animal } from '../rules/animal';
+import type { Kind } from '../rules/species';
 import type { World } from '../rules/world';
+
+/** How each kind of animal sounds: how far it carries, in metres, and its voice as bursts of [loudness, tone, length]. */
+const voices: Record<Kind, { carries: number; snort: [number, number, number][]; stamp: [number, number, number][]; falls: number }> = {
+  deer: { carries: 170, snort: [[0.6, 900, 0.32], [0.35, 2100, 0.2]], stamp: [[0.55, 110, 0.12]], falls: 0.9 },
+  // A rustle and a tiny squeak as it bolts, and one dull thump of a back foot.
+  rabbit: { carries: 45, snort: [[0.3, 3400, 0.16], [0.14, 5200, 0.07]], stamp: [[0.5, 150, 0.09]], falls: 0.25 },
+};
 
 /** Simple made-up sounds: wind, your footsteps, and the animals' warnings. No sound files yet. */
 export class Sound {
@@ -63,14 +71,14 @@ export class Sound {
     const facing = yaw + Math.PI;
     /** How loud an animal is from here, and on which side. */
     const from = (animal: Animal): { near: number; side: number } => ({
-      near: clamp(1 - distance(hunter, animal) / 170, 0, 1) ** 1.6,
+      near: clamp(1 - distance(hunter, animal) / voices[animal.species.kind].carries, 0, 1) ** 1.6,
       side: Math.sin(turn(directionTo(hunter, animal), facing)),
     });
     for (const animal of animals) for (const s of animal.sounds) {
       const { near, side } = from(animal);
       if (near <= 0) continue;
-      if (s === 'snort') { this.burst(near * 0.6, 900, 0.32, side); this.burst(near * 0.35, 2100, 0.2, side); }
-      else this.burst(near * 0.55, 110, 0.12, side);
+      const voice = voices[animal.species.kind];
+      for (const [loud, tone, length] of s === 'snort' ? voice.snort : voice.stamp) this.burst(near * loud, tone, length, side);
     }
 
     for (const { what, to } of world.happenings) {
@@ -78,7 +86,7 @@ export class Sound {
       if (what === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
       else if (what === 'hit') this.burst(0.25 + near * 0.6, 150, 0.16, side);
       else if (what === 'landed') this.burst(0.12, 700, 0.07);
-      else if (what === 'fell') this.burst(near * 0.9, 90, 0.4, side);
+      else if (what === 'fell') this.burst(near * (to ? voices[to.species.kind].falls : 0), 90, 0.4, side);
       else if (what === 'pickedUp') this.burst(0.1, 2600, 0.06);
     }
 
@@ -86,7 +94,7 @@ export class Sound {
     if (this.nextBird <= 0) {
       this.nextBird = 2 + Math.random() * 7;
       // Birds go quiet at night, and while something is running.
-      if (!clock.isNight && !animals.some((a) => a.mood === 'fleeing')) this.bird();
+      if (!clock.isNight && !animals.some((a) => a.mood === 'fleeing' && distance(hunter, a) < voices[a.species.kind].carries * 2)) this.bird();
     }
   }
 

@@ -121,6 +121,21 @@ p, h1, h2, dl, dd { margin: 0; }
 }
 .primary:hover { background: var(--accent-hover); }
 .primary:active { background: var(--accent-press); }
+.secondary {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: 700 18px/1.2 var(--sans);
+  cursor: pointer;
+}
+.secondary:hover { border-color: var(--text-quiet); }
+.ways-on { display: grid; gap: var(--s2); margin-top: var(--s6); }
+.ways-on .primary { margin-top: 0; }
 
 .keys { display: grid; gap: var(--s1); margin-top: var(--s6); }
 .keys div { display: grid; grid-template-columns: 172px 1fr; align-items: center; min-height: 30px; }
@@ -192,6 +207,10 @@ kbd {
 .meter { position: relative; height: 10px; margin: var(--s3) 0 var(--s4); border-radius: 5px; background: #12160fb3; overflow: hidden; }
 .meter i { position: absolute; inset: 0 auto 0 0; width: 100%; background: var(--accent); transform-origin: left; }
 .meter b { position: absolute; top: 0; bottom: 0; width: 2px; background: #f4eedd80; }
+.who { grid-template-columns: repeat(2, 1fr); margin-top: var(--s2); }
+.who button { min-height: 32px; border: 0; border-radius: calc(var(--r-control) - 1px - var(--pad)); background: none; color: var(--text-quiet); font: 500 15px/1.2 var(--sans); cursor: pointer; }
+.who button:hover { color: var(--text); }
+.who button[aria-pressed=true] { background: var(--surface-raised); color: var(--text); font-weight: 700; }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s4); }
 .tools button {
   min-height: 36px;

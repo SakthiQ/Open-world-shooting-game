@@ -13,7 +13,7 @@ export const find = <T extends Element>(selector: string): T => {
 };
 
 const goalDistance = 10;
-const noticed: Record<Cause, string> = { sight: 'It saw you', sound: 'It heard you', scent: 'It smelled you' };
+const noticed: Record<Cause, string> = { sight: 'saw you', sound: 'heard you', scent: 'smelled you' };
 
 /** The few things worth knowing without looking away from the meadow. */
 export class Hud {
@@ -59,7 +59,9 @@ export class Hud {
 
     for (const animal of world.animals) {
       const running = animal.mood === 'fleeing';
-      if (running && !this.ran.has(animal) && animal.hits.length === 0) this.toast(noticed[animal.lastCause]);
+      if (running && !this.ran.has(animal) && animal.hits.length === 0 && distance(hunter, animal) < animal.species.ways.tellWithin) {
+        this.toast(`The ${animal.species.short.toLowerCase()} ${noticed[animal.lastCause]}`);
+      }
       if (running) this.ran.add(animal);
       else this.ran.delete(animal);
     }
@@ -126,7 +128,7 @@ export class Hud {
     set(this.parts.promptText, beside ? 'Hold to take the pelt' : 'Pick up the arrow');
 
     set(this.parts.next, beside ? '' : !world.quarry
-      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Find its tracks. Try the creek, and hold F to search the ground.'
+      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Deer drink at the creek. Rabbits feed on short grass. Hold F to search for tracks.'
       : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');
   }
 

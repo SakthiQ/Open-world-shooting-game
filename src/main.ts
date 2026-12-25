@@ -6,6 +6,7 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import { loadModels } from './graphics/models';
 import { View, type Gaze } from './graphics/view';
 import type { Animal } from './rules/animal';
+import { distance } from './rules/maths';
 import { canSee, groundAt } from './rules/meadow';
 import { World } from './rules/world';
 import { tuning } from './settings/tuning';
@@ -72,6 +73,8 @@ result.onAgain = () => {
   begin();
 };
 
+result.onKeep = begin;
+
 let quality = menu.choices.quality;
 const apply = (): void => {
   sound.mute(!menu.choices.sound);
@@ -86,6 +89,10 @@ panel.onToggle = (open) => {
   // The panel needs the mouse. The game keeps running behind it.
   if (open) document.exitPointerLock();
   else controls.capture();
+};
+panel.onNear = (animal) => {
+  controls.gaze.yaw = Math.atan2(world.hunter.x - animal.x, world.hunter.z - animal.z);
+  controls.gaze.pitch = Math.atan2(groundAt(animal.x, animal.z) + animal.species.ways.middle - groundAt(world.hunter.x, world.hunter.z) - tuning.hunter.standingEye, distance(world.hunter, animal));
 };
 controls.onPress = (key) => {
   if (key === 'KeyT') panel.toggle();

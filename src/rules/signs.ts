@@ -35,7 +35,7 @@ export class Signs {
   tick(hours: number, now: number, walker: Walker, random: () => number): void {
     let trail = this.trails.get(walker);
     if (!trail) this.trails.set(walker, trail = { walked: 0, side: 1, bled: 0, bledSoFar: 0, nextDropping: 0.4 });
-    const { kind: by, ways: { tracks } } = walker.species ?? species.deer;
+    const { kind: by, together, ways: { tracks } } = walker.species ?? species.deer;
     const moved = trail.last ? distance(trail.last, walker) : 0;
     trail.last = { x: walker.x, z: walker.z };
     const { x, z, heading, size } = walker;
@@ -58,7 +58,8 @@ export class Signs {
         });
       };
       // A bounding deer lands all four feet close together.
-      if (running) for (const [a, s] of [[0.35, 1], [0.3, -1], [-0.2, 0.7], [-0.3, -0.7]] as const) step(a, s);
+      if (together) step(0, 0);
+      else if (running) for (const [a, s] of [[0.35, 1], [0.3, -1], [-0.2, 0.7], [-0.3, -0.7]] as const) step(a, s);
       else step(0, trail.side);
     }
 
@@ -133,9 +134,9 @@ export function read(sign: Sign, now: number): { title: string; detail: string }
     return { title: hours < 1 ? 'Droppings, still warm' : hours < 5 ? 'Droppings, soft inside' : 'Droppings, dry', detail: `${species[sign.by ?? 'deer'].name}. ${age(hours)}` };
   }
   const edge = hours < 1.5 ? 'crisp edges' : hours < 5 ? 'edges starting to dry' : 'crumbling edges';
-  const depth = species[sign.by ?? 'deer'].weight(sign.size);
+  const { gait, weight } = species[sign.by ?? 'deer'];
   return {
-    title: `${sign.running ? 'Running' : 'Walking'} ${compassPoint(sign.heading)}`,
-    detail: `${depth}. ${age(hours)}, ${edge}`,
+    title: `${sign.running ? 'Running' : gait} ${compassPoint(sign.heading)}`,
+    detail: `${weight(sign.size)}. ${age(hours)}, ${edge}`,
   };
 }

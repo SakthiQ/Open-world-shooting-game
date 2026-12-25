@@ -8,6 +8,9 @@ export const tuning = {
     size: 400,
     /** Grass at least this tall hides a crouched hunter. */
     tallGrass: 0.7,
+    /** Rabbits keep the grass this short where they feed, out to this many metres. */
+    lawnGrass: 0.14,
+    lawnRadius: 5,
   },
 
   clock: {
@@ -58,6 +61,12 @@ export const tuning = {
 
   // Each kind of animal has its own block, with the same names inside.
   deer: {
+    /** How far each sense reaches, compared with the usual distances. */
+    notices: { sight: 1, sound: 1, scent: 1 },
+    /** After a wound: how far and how long it lasts compared with a deer, and the chance to survive a muscle hit. */
+    frail: { run: 1, time: 1, survives: 0.8 },
+    /** You are told what gave you away when it runs from closer than this. */
+    tellWithin: 400,
     /** How high its eyes are, and how much room its body needs. */
     eye: 1.35,
     girth: 0.5,
@@ -94,6 +103,46 @@ export const tuning = {
     checkSeconds: 9,
   },
 
+  rabbit: {
+    notices: { sight: 0.4, sound: 1, scent: 0.4 },
+    frail: { run: 0.25, time: 0.25, survives: 0.3 },
+    tellWithin: 50,
+    eye: 0.27,
+    girth: 0.15,
+    middle: 0.17,
+    top: 0.32,
+    peltBase: 0.5,
+    sizes: [0.88, 1.16],
+    tracks: {
+      /** One mark is a whole hop: two long back feet ahead of two small front feet. */
+      stride: 0.55,
+      shuffle: 1.6,
+      bound: 1.5,
+      length: 0.3,
+      apart: 0,
+      droppingHours: 0.8,
+      droppingBehind: 0.15,
+      droppingSize: 0.13,
+    },
+    walkSpeed: 1.5,
+    grazeSpeed: 0.7,
+    fleeSpeed: 11,
+    curiousAt: 30,
+    alarmedAt: 60,
+    fleeAt: 85,
+    hideHours: 0.7,
+    afterHiding: 40,
+    /** While feeding: how far one hop goes, and how long it nibbles between hops. */
+    hop: 0.35,
+    nibbleSeconds: [1.2, 4.5],
+    feedsWithin: 4.5,
+    /** While bolting: how far it swerves off its line, and how often it changes side. */
+    swerveAngle: 48,
+    swerveSeconds: [0.3, 0.65],
+    /** How far away it looks for tall grass to hide in. */
+    coverFrom: [14, 45],
+  },
+
   hurt: {
     /** How far it runs before it falls, in metres. */
     heartRun: [18, 48],
@@ -102,7 +151,6 @@ export const tuning = {
     liverDies: 240,
     liverRuns: 120,
     muscleDies: 600,
-    muscleSurvives: 0.8,
     /** How far it goes before it lies down, and again if you follow too soon. */
     firstRun: 150,
     pushedRun: 150,

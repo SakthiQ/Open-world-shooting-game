@@ -43,9 +43,9 @@ export const scentReach = (wind: Air): number =>
   wind.speed < smell.calmWind ? smell.reach : smell.reach + smell.reachPerWind * wind.speed;
 
 /** Awareness gained from one breath of air at this spot. */
-export function scentPerBreath(animal: Point, hunter: Point, wind: Air): number {
+export function scentPerBreath(animal: Point, hunter: Point, wind: Air, nose = 1): number {
   const away = distance(animal, hunter);
-  const reach = scentReach(wind);
+  const reach = scentReach(wind) * nose;
   if (away > reach) return 0;
   if (wind.speed >= smell.calmWind && away > 0.5) {
     const offWind = Math.abs(turn(wind.direction, directionTo(hunter, animal)));

@@ -15,15 +15,19 @@ const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
 /** The card at the end of a hunt. It explains the stars, so the next hunt can go better. */
 export class Result {
+  /** Starts a new morning. */
   onAgain: () => void = () => {};
+  /** Goes back to the same day. */
+  onKeep: () => void = () => {};
   private readonly dialog = find<HTMLDialogElement>('#result');
   private earned = 0;
   private pelts = 0;
 
   constructor() {
     find('#again').addEventListener('click', () => { this.dialog.close(); this.onAgain(); });
-    // There is only one way on, so Escape takes it.
-    this.dialog.addEventListener('cancel', (e) => { e.preventDefault(); this.dialog.close(); this.onAgain(); });
+    find('#keep').addEventListener('click', () => { this.dialog.close(); this.onKeep(); });
+    // Escape carries on, which loses nothing.
+    this.dialog.addEventListener('cancel', (e) => { e.preventDefault(); this.dialog.close(); this.onKeep(); });
   }
 
   get isOpen(): boolean { return this.dialog.open; }

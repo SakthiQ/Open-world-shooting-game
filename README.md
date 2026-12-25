@@ -12,7 +12,7 @@ A slow, first-person hunting game for the browser, set in a remote valley in 190
 | 0. Setup | An empty scene, online at a link | Done |
 | 1. Stalk test | Sneaking up on one deer that remembers you | Built, play test still to run |
 | 2. One full hunt | Tracking, bow, blood trail and pelt price | Ready to play test |
-| 3. Finished forest | Five animals, rifle, rain, sound and camp | |
+| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit ready to play test |
 | 4. Living valley | Two regions of free hunting. **First public release** | |
 | 5. Making things | Weapon building, home and wagon | |
 | 6. Story | Town, people, four chapters, three endings | |
@@ -46,13 +46,13 @@ Then open the address it prints. `npm test` checks the rules, and `npm run build
 | X | Lower the bow without shooting |
 | E | Pick up an arrow, or hold to take the pelt |
 | Esc | Pause |
-| T | Test panel: what the deer senses and remembers. **Keep this from play testers, because it gives the secret away** |
+| T | Test panel: what an animal senses and remembers, with buttons to pick one and stand near it. **Keep this from play testers, because it gives the secret away** |
 
 ## Where things are
 
 | Folder | What is in it |
 | --- | --- |
-| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts` is only what is special to the deer |
+| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts` and `rabbit.ts` hold what is special to each |
 | `src/graphics` | Everything drawn in 3D |
 | `src/settings` | `tuning.ts`, the one file with every number to adjust |
 | `src/sound` | Sound |
@@ -64,7 +64,7 @@ Then open the address it prints. `npm test` checks the rules, and `npm run build
 
 ## Change a model
 
-Open a file from `models` in Blender, edit it, and export it over the matching file in `src/models` as glTF Binary. Turn normals off in the export settings, because the game shades every face flat. Keep the bone names, since the game moves the deer by them. `python tools/models/build.py` rebuilds both models from scratch and overwrites hand edits.
+Open a file from `models` in Blender, edit it, and export it over the matching file in `src/models` as glTF Binary. Turn normals off in the export settings, because the game shades every face flat. Keep the bone names, since the game moves the animals by them. `python tools/models/build.py` rebuilds every model from scratch and overwrites hand edits. Add a name, such as `rabbit`, to rebuild only that one.
 
 ## Put it online
 

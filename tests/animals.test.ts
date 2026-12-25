@@ -4,6 +4,7 @@ import type { Organ } from '../src/rules/body';
 import { Deer } from '../src/rules/deer';
 import { distance, randomFrom } from '../src/rules/maths';
 import { groundAt } from '../src/rules/meadow';
+import type { Print } from '../src/rules/signs';
 import { chestHeight, idle, World } from '../src/rules/world';
 
 const still = { x: 0, z: 0, run: false, crouch: false };
@@ -41,13 +42,12 @@ describe('more than one animal', () => {
     const { world, second } = withTwo();
     const before = world.signs.list.length;
     world.skip(1);
-    const fresh = world.signs.list.slice(before).filter((s) => s.kind === 'print');
+    const fresh = world.signs.list.slice(before).filter((s): s is Print => s.kind === 'print' && s.by === 'deer');
     const byFirst = fresh.filter((s) => s.size === world.deer.size);
     const bySecond = fresh.filter((s) => s.size === second.size);
     expect(byFirst.length).toBeGreaterThan(0);
     expect(bySecond.length).toBeGreaterThan(20);
     expect(byFirst.length + bySecond.length).toBe(fresh.length);
-    for (const s of fresh) expect(s).toMatchObject({ by: 'deer' });
   });
 
   test('scaring one leaves the other calm', () => {

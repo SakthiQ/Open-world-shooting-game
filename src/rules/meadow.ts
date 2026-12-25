@@ -1,5 +1,5 @@
 import { tuning } from '../settings/tuning';
-import { distance, noise, randomFrom, smoothstep, type Point } from './maths';
+import { distance, mix, noise, randomFrom, smoothstep, type Point } from './maths';
 
 export type Need = 'food' | 'water' | 'bed';
 
@@ -32,6 +32,21 @@ export const thickets: readonly Point[] = [
   { x: 60, z: 170 }, { x: 80, z: -160 }, { x: 170, z: 85 }, { x: 172, z: -55 },
 ];
 
+/** A rabbit's home: two patches it keeps nibbled short, and tall grass where it rests. */
+export interface Warren { lawn: Point; patch: Point; form: Point }
+export const warrens: readonly Warren[] = [
+  { lawn: { x: 0, z: -105 }, patch: { x: 0, z: -59 }, form: { x: -7, z: -82 } },
+  { lawn: { x: 95, z: -45 }, patch: { x: 95, z: -7 }, form: { x: 111, z: -63 } },
+  { lawn: { x: -10, z: 95 }, patch: { x: -10, z: 133 }, form: { x: 14, z: 94 } },
+  { lawn: { x: -110, z: 60 }, patch: { x: -110, z: 98 }, form: { x: -128, z: 44 } },
+];
+const lawns = warrens.flatMap((w) => [w.lawn, w.patch]);
+/** How much the rabbits have nibbled the grass here, from 0 to 1. */
+export const lawnAt = (x: number, z: number): number => {
+  const { lawnRadius } = tuning.meadow;
+  return Math.max(...lawns.map((l) => 1 - smoothstep(lawnRadius, lawnRadius + 4, distance({ x, z }, l))));
+};
+
 const toCreek = (x: number, z: number): number => Math.abs(z - creekAt(x)) / Math.hypot(1, Math.cos(x / 60) / 3);
 
 /** The ground before the creek cuts into it. */
@@ -58,7 +73,9 @@ export function grassAt(x: number, z: number): number {
   }
   const creek = toCreek(x, z);
   tall *= smoothstep(4, 8, creek);
-  const height = 0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5));
+  let height = 0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5));
+  const lawn = lawnAt(x, z);
+  if (lawn > 0) height = mix(height, Math.min(height, tuning.meadow.lawnGrass), lawn);
   return height * smoothstep(2.2, 3.6, creek);
 }
 

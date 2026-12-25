@@ -3,6 +3,8 @@ import { distance } from '../rules/maths';
 import { spots } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
 import { Deer } from '../rules/deer';
+import { Rabbit } from '../rules/rabbit';
+import { species, type Kind } from '../rules/species';
 import type { World } from '../rules/world';
 import { find } from './hud';
 
@@ -11,6 +13,9 @@ const row = (name: string, id: string): string => `<dt>${name}</dt><dd data-id="
 /** Shows what one animal senses and remembers. It gives the secret away, so testers should not see it. */
 export class TestPanel {
   onToggle: (open: boolean) => void = () => {};
+  /** Turns the hunter to face the animal they were just put beside. */
+  onNear: (animal: Animal) => void = () => {};
+  private kind: Kind = 'deer';
   private readonly root = find<HTMLElement>('#panel');
   private readonly parts: Record<string, HTMLElement> = {};
   private readonly fill: HTMLElement;
@@ -20,25 +25,33 @@ export class TestPanel {
     const { curiousAt, alarmedAt, fleeAt } = tuning.deer;
     this.root.innerHTML = `
       <h2>Test panel</h2>
+      <div class="segments who" role="group" aria-label="Animal to watch">
+        ${Object.values(species).map((s) => `<button type="button" data-kind="${s.kind}">${s.short}</button>`).join('')}
+      </div>
       <div class="meter"><i></i>${[curiousAt, alarmedAt, fleeAt].map((v) => `<b style="left:${v}%"></b>`).join('')}</div>
       <dl>
         ${row('Awareness', 'awareness')}${row('Mood', 'mood')}${row('Going to', 'goal')}${row('Distance', 'away')}
         ${row('Sight', 'sight')}${row('Hearing', 'sound')}${row('Smell', 'scent')}${row('Wind', 'wind')}${row('Body', 'body')}
       </dl>
+      <div data-memory>
       <h3>Scares remembered</h3>
       <ul>${spots.map((s) => `<li><span>${s.name}</span><span data-id="${s.name}"></span></li>`).join('')}</ul>
       <p class="quiet" data-id="elsewhere"></p>
+      </div>
+      <p class="quiet" data-forgets>It does not remember you.</p>
       <div class="tools">
         <button type="button" data-do="hour">Skip 1 hour</button>
         <button type="button" data-do="turn">Skip to night</button>
-        <button type="button" data-do="scare">Scare it here</button>
-        <button type="button" data-do="forget">Clear memory</button>
+        <button type="button" data-do="scare" data-memory>Scare it here</button>
+        <button type="button" data-do="forget" data-memory>Clear memory</button>
         <button type="button" data-do="near">Stand 20 m away</button>
         <button type="button" data-do="calm">Calm it down</button>
       </div>`;
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-id]')) this.parts[el.dataset.id!] = el;
     this.fill = this.root.querySelector<HTMLElement>('.meter i')!;
     this.root.addEventListener('click', (e) => {
+      const kind = (e.target as HTMLElement).closest<HTMLElement>('[data-kind]')?.dataset.kind;
+      if (kind) this.kind = kind as Kind;
       const action = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')?.dataset.do;
       if (action) this.act(action);
       this.wait = 0;
@@ -48,7 +61,18 @@ export class TestPanel {
   get isOpen(): boolean { return !this.root.hidden; }
 
   /** The one being shown. */
-  get animal(): Animal { return this.world().deer; }
+  get animal(): Animal {
+    const { animals, deer, hunter } = this.world();
+    // The one already being watched, or else the nearest of its kind.
+    if (this.watched?.species.kind !== this.kind || !animals.includes(this.watched)) {
+      this.watched = animals.filter((a) => a.species.kind === this.kind).sort((a, b) => distance(a, hunter) - distance(b, hunter))[0];
+    }
+    return this.watched ?? deer;
+  }
+  private watched: Animal | undefined;
+
+  /** Close enough to see it well, and far enough that it does not run at once. */
+  private get standAt(): number { return this.animal.species.kind === 'deer' ? 20 : 9; }
 
   toggle(): void {
     this.root.hidden = !this.root.hidden;
@@ -66,9 +90,10 @@ export class TestPanel {
     if (action === 'calm') { animal.awareness = 0; animal.hideLeft = 0; }
     if (action === 'near') {
       const side = animal.heading + Math.PI / 2;
-      world.hunter.x = animal.x + Math.sin(side) * 20;
-      world.hunter.z = animal.z + Math.cos(side) * 20;
+      world.hunter.x = animal.x + Math.sin(side) * this.standAt;
+      world.hunter.z = animal.z + Math.cos(side) * this.standAt;
       animal.awareness = 0;
+      this.onNear(animal);
     }
   }
 
@@ -84,6 +109,7 @@ export class TestPanel {
     set('awareness', animal.awareness.toFixed(0));
     set('mood', animal.mood === 'fleeing' ? `fleeing, ${Math.max(0, animal.hideLeft).toFixed(0)} s left` : `${animal.mood}, ${animal.pose}`);
     set('goal', animal instanceof Deer && animal.goal ? `${animal.goal.name} (${animal.need})` : 'nowhere yet');
+    if (animal instanceof Rabbit) set('goal', { lawn: 'its lawn', patch: 'its other lawn', form: 'tall grass, to rest' }[animal.place]);
     set('away', `${distance(animal, hunter).toFixed(0)} m`);
     set('sight', `+${animal.feels.sight.toFixed(1)} a second`);
     set('sound', `+${animal.feels.sound.toFixed(0)} a second`);
@@ -93,6 +119,10 @@ export class TestPanel {
     for (const s of spots) set(s.name, String(animal.memory?.scaresAt(s) ?? 0));
     const others = (animal.memory?.places ?? []).filter((p) => spots.every((s) => distance(s, p) > tuning.memory.placeRadius)).length;
     set('elsewhere', others ? `And ${others} away from its usual places` : '');
+    for (const b of this.root.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.kind === this.kind));
+    for (const part of this.root.querySelectorAll<HTMLElement>('[data-memory]')) part.hidden = !animal.memory;
+    this.root.querySelector<HTMLElement>('[data-forgets]')!.hidden = Boolean(animal.memory);
+    this.root.querySelector<HTMLElement>('[data-do=near]')!.textContent = `Stand ${this.standAt} m away`;
     this.root.querySelector<HTMLElement>('[data-do=turn]')!.textContent = clock.isNight ? 'Skip to dawn' : 'Skip to night';
   }
 }

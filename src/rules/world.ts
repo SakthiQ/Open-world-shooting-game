@@ -7,8 +7,9 @@ import { Deer } from './deer';
 import { Focus } from './focus';
 import { Hunter, type Steps } from './hunter';
 import { distance, mix, randomFrom } from './maths';
-import { groundAt, spots } from './meadow';
+import { groundAt, spots, warrens } from './meadow';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
+import { Rabbit } from './rabbit';
 import { Signs } from './signs';
 import { Wind } from './wind';
 
@@ -60,6 +61,8 @@ export class World {
     const home = spots.find((s) => s.need === 'food')!;
     this.deer = new Deer(home.x, home.z, this.random, mode === 'hunt' ? mix(...tuning.deer.sizes, this.random()) : 1);
     this.animals.push(this.deer);
+    // Everything but the deer has its own luck, so adding one never changes the others.
+    if (mode === 'hunt') warrens.forEach((home, i) => this.animals.push(new Rabbit(home, randomFrom(seed * 7919 + i + 1))));
     this.clock = new Clock(mode, mode === 'hunt' ? tuning.clock.startHour - 24 : undefined);
     // The animals have already lived a day here, so there are tracks to find.
     if (mode === 'hunt') while (this.clock.total < tuning.clock.startHour) this.advance(1 / 10, false);
@@ -216,6 +219,7 @@ export class World {
     const inside = this.arrows.filter((a) => a.hit === animal).length;
     this.bow.arrows += inside;
     this.arrows.splice(0, this.arrows.length, ...this.arrows.filter((a) => a.hit !== animal));
+    if (species.pocket) this.animals.splice(this.animals.indexOf(animal), 1);
     this.happenings.push({ what: 'harvested', to: animal });
   }
 }

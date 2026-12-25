@@ -9,7 +9,7 @@ import type { Species } from './species';
 export type Mood = 'calm' | 'curious' | 'alarmed' | 'fleeing';
 /** Down means it cannot rise, but still needs a finishing shot. */
 export type Life = 'well' | 'hurt' | 'down' | 'dead';
-export type AnimalSound = 'snort' | 'stamp';
+export type AnimalSound = 'snort' | 'stamp' | 'thump';
 
 export interface Surroundings { hour: number; night: boolean; wind: Air; hourSeconds: number }
 
@@ -89,13 +89,14 @@ export abstract class Animal {
   }
 
   private sense(seconds: number, hunter: Presence, around: Surroundings): number {
+    const { notices } = this.ways;
     const view = canSee(this, this.ways.eye, hunter, hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye);
-    const sight = sightGain(this, this.facing, hunter, around.night, view, this.wary) * seconds;
-    const sound = hearingGain(this, hunter, this.wary) * seconds;
+    const sight = sightGain(this, this.facing, hunter, around.night, view, this.wary * notices.sight) * seconds;
+    const sound = hearingGain(this, hunter, this.wary * notices.sound) * seconds;
     this.breathIn -= seconds;
     let scent = 0;
     if (this.breathIn <= 0) {
-      scent = scentPerBreath(this, hunter, around.wind);
+      scent = scentPerBreath(this, hunter, around.wind, notices.scent);
       if (scent > 0) this.breathIn = senses.smell.breathSeconds;
       this.feels.scent = scent;
     }
@@ -117,7 +118,7 @@ export abstract class Animal {
     this.look(directionTo(this, this.attention), seconds, 3);
   }
 
-  private beAlarmed(seconds: number): void {
+  protected beAlarmed(seconds: number): void {
     if (this.mood !== 'alarmed') {
       this.sounds.push('snort');
       this.stampIn = 0.8;
@@ -160,15 +161,16 @@ export abstract class Animal {
       this.awareness = 100;
       return;
     }
-    if (organ === 'muscle') this.survives ??= this.random() < hurt.muscleSurvives;
+    const { frail } = this.ways;
+    if (organ === 'muscle') this.survives ??= this.random() < frail.survives;
     if (organ === 'muscle' && this.survives && this.life === 'well') { this.startFleeing(from); return; }
 
-    const within = ([low, high]: readonly [number, number]): number => mix(low, high, this.random());
+    const within = ([low, high]: readonly [number, number]): number => mix(low, high, this.random()) * frail.run;
     const collapse = organ === 'heart' ? within(hurt.heartRun) : organ === 'lungs' ? within(hurt.lungsRun) : Infinity;
-    const dies = organ === 'liver' ? hurt.liverDies : organ === 'muscle' && !this.survives ? hurt.muscleDies : Infinity;
+    const dies = (organ === 'liver' ? hurt.liverDies : organ === 'muscle' && !this.survives ? hurt.muscleDies : Infinity) * frail.time;
     this.dieIn = Math.min(this.dieIn, dies);
     this.fallsAfter = Math.min(this.fallsAfter, collapse);
-    this.runLeft = Math.min(collapse, hurt.firstRun);
+    this.runLeft = Math.min(collapse, hurt.firstRun * frail.run);
     this.life = 'hurt';
     this.mood = 'fleeing';
     this.awareness = this.ways.fleeAt;
@@ -193,9 +195,9 @@ export abstract class Animal {
       if (!this.fleeTo || distance(this, this.fleeTo) < 3) this.runFrom(this.attention);
       const before = { x: this.x, z: this.z };
       // It slows as it weakens.
-      const strength = this.fallsAfter < Infinity ? clamp(this.fallsAfter / 40, 0.35, 1) : 0.8;
+      const strength = this.fallsAfter < Infinity ? clamp(this.fallsAfter / (40 * this.ways.frail.run), 0.35, 1) : 0.8;
       this.pose = 'run';
-      this.moveTo(this.fleeTo!, this.ways.fleeSpeed * strength, seconds, 4);
+      this.bolt(this.fleeTo!, this.ways.fleeSpeed * strength, seconds);
       this.facing = this.heading;
       const moved = distance(before, this);
       this.runLeft -= moved;
@@ -206,10 +208,10 @@ export abstract class Animal {
     this.speed = 0;
     this.look(directionTo(this, this.attention), seconds, 1);
     this.panic = Math.max(0, this.panic + gained - senses.fadePerSecond * seconds);
-    const strongEnough = this.bleeding !== 'liver' || this.sinceHurt < hurt.liverRuns;
+    const strongEnough = this.bleeding !== 'liver' || this.sinceHurt < hurt.liverRuns * this.ways.frail.time;
     if (!hunter || !strongEnough) return;
-    if (this.panic > 40 || distance(this, hunter) < hurt.pushedWithin) {
-      this.runLeft = hurt.pushedRun;
+    if (this.panic > 40 || distance(this, hunter) < hurt.pushedWithin * this.ways.frail.run) {
+      this.runLeft = hurt.pushedRun * this.ways.frail.run;
       this.sounds.push('snort');
       this.runFrom(hunter);
     }
@@ -231,19 +233,27 @@ export abstract class Animal {
   /** It is about to flee. Animals that remember do it here. */
   protected scared(_cause: Cause): void {}
 
+  /** Runs for cover, straight unless it knows better. */
+  protected bolt(to: Point, speed: number, seconds: number): void { this.moveTo(to, speed, seconds, 4); }
+
   protected runFrom(danger: Point): void {
     this.panic = 0;
+    this.fleeTo = this.coverFrom(danger);
+  }
+
+  /** Where it runs to: the clump of trees that takes it furthest from trouble. */
+  protected coverFrom(danger: Point): Point {
     const away = directionTo(danger, this);
     const score = (t: Point): number =>
       distance(t, danger) - Math.abs(turn(away, directionTo(this, t))) * 60 - (distance(t, this) < 30 ? 200 : 0);
-    this.fleeTo = [...thickets].sort((a, b) => score(b) - score(a))[0];
+    return [...thickets].sort((a, b) => score(b) - score(a))[0]!;
   }
 
   private flee(seconds: number, gained: number, hunter: Point | undefined): void {
     this.hideLeft -= seconds;
     if (this.fleeTo && distance(this, this.fleeTo) > 2.5) {
       this.pose = 'run';
-      this.moveTo(this.fleeTo, this.ways.fleeSpeed, seconds, 4);
+      this.bolt(this.fleeTo, this.ways.fleeSpeed, seconds);
       this.facing = this.heading;
     } else {
       this.pose = 'hide';

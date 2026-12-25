@@ -65,11 +65,11 @@ export class Menu {
   private describe(): void {
     const { mode } = this.choices;
     const paused = this.started === mode;
-    this.goal.textContent = paused ? 'Paused. The deer is waiting where you left it.'
-      : mode === 'hunt' ? 'Find a deer by its tracks, get close, and make one clean shot.'
+    this.goal.textContent = paused ? mode === 'hunt' ? 'Paused. The meadow is waiting where you left it.' : 'Paused. The deer is waiting where you left it.'
+      : mode === 'hunt' ? 'Track a deer or a rabbit, get close, and make one clean shot.'
         : 'Get within 10 metres of the deer without scaring it. You have no weapon, only patience.';
     find('#advice').textContent = mode === 'hunt'
-      ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres and aim just behind the front leg.'
+      ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres for a deer and 12 for a rabbit. Aim just behind the front leg.'
       : 'It can see, hear and smell you. Crouch in the tall grass, move slowly, and keep the wind in your face.';
     this.play.textContent = paused ? (mode === 'hunt' ? 'Keep hunting' : 'Keep stalking') : this.started ? 'Start again' : 'Enter the meadow';
     for (const part of document.querySelectorAll<HTMLElement>('[data-hunt]')) part.hidden = mode !== 'hunt';

@@ -4,6 +4,7 @@ import type { Animal } from '../rules/animal';
 import type { Kind } from '../rules/species';
 import { DeerModel } from './deerModel';
 import type { Models } from './models';
+import { RabbitModel } from './rabbitModel';
 
 /** Acts out one animal. */
 export interface AnimalModel {
@@ -13,7 +14,7 @@ export interface AnimalModel {
   update(seconds: number, animal: Animal): void;
 }
 
-const makers: Record<Kind, new (model: Object3D) => AnimalModel> = { deer: DeerModel };
+const makers: Record<Kind, new (model: Object3D) => AnimalModel> = { deer: DeerModel, rabbit: RabbitModel };
 
 /** Draws every animal, making another model whenever one more is needed. */
 export class Herd {
@@ -29,7 +30,7 @@ export class Herd {
       const nth = used[kind] ?? 0;
       used[kind] = nth + 1;
       const model = this.model(kind, nth);
-      if (animal.sounds.includes('stamp')) model.stamp();
+      if (animal.sounds.some((s) => s === 'stamp' || s === 'thump')) model.stamp();
       model.update(seconds, animal);
     }
     for (const [kind, all] of Object.entries(this.made)) all.forEach((m, i) => { m.group.visible = i < (used[kind as Kind] ?? 0); });

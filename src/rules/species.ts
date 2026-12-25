@@ -1,11 +1,14 @@
 import { tuning } from '../settings/tuning';
-import { deerAnatomy, type Anatomy } from './body';
+import { deerAnatomy, rabbitAnatomy, type Anatomy } from './body';
 
 /** Every kind of animal in the valley. A new one starts with its name here. */
-export type Kind = 'deer';
+export type Kind = 'deer' | 'rabbit';
 
 /** The numbers every kind of animal needs. They live in tuning.ts. */
 export interface Ways {
+  notices: { sight: number; sound: number; scent: number };
+  frail: { run: number; time: number; survives: number };
+  tellWithin: number;
   eye: number; girth: number; middle: number; top: number;
   peltBase: number;
   sizes: readonly [number, number];
@@ -25,6 +28,12 @@ export interface Species {
   short: string;
   ways: Ways;
   anatomy: Anatomy;
+  /** How it gets about when nothing is chasing it. */
+  gait: string;
+  /** Small enough to carry off whole, so nothing is left lying there. */
+  pocket: boolean;
+  /** Leaves one mark for all four feet, instead of one for each. */
+  together: boolean;
   /** What a print says about the animal that left it. */
   weight: (size: number) => string;
 }
@@ -32,6 +41,12 @@ export interface Species {
 export const species: Record<Kind, Species> = {
   deer: {
     kind: 'deer', name: 'Whitetail deer', short: 'Deer', ways: tuning.deer, anatomy: deerAnatomy,
+    gait: 'Walking', pocket: false, together: false,
     weight: (size) => (size > 1.12 ? 'Deep, a heavy buck' : size > 0.98 ? 'A good-sized buck' : 'Shallow, a light buck'),
+  },
+  rabbit: {
+    kind: 'rabbit', name: 'Rabbit', short: 'Rabbit', ways: tuning.rabbit, anatomy: rabbitAnatomy,
+    gait: 'Hopping', pocket: true, together: true,
+    weight: (size) => (size > 1.06 ? 'A big rabbit' : size > 0.95 ? 'A rabbit' : 'A small rabbit'),
   },
 };

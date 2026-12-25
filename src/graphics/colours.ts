@@ -1,6 +1,6 @@
 import { Color } from 'three';
 import { noise, smoothstep } from '../rules/maths';
-import { grassAt } from '../rules/meadow';
+import { grassAt, lawnAt } from '../rules/meadow';
 
 const fresh = new Color('#6f8146');
 const dry = new Color('#a59a57');
@@ -18,5 +18,6 @@ export function meadowColour(x: number, z: number, into: Color): Color {
 
 export function groundColour(x: number, z: number, into: Color): Color {
   meadowColour(x, z, into);
-  return into.lerp(mud, 1 - smoothstep(0.02, 0.3, grassAt(x, z)));
+  // Bare earth where little grows, but a rabbit's lawn is still green.
+  return into.lerp(mud, (1 - smoothstep(0.02, 0.3, grassAt(x, z))) * (1 - lawnAt(x, z) * 0.7));
 }
