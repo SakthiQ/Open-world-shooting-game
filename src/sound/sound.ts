@@ -1,4 +1,5 @@
 import { clamp, directionTo, distance, turn } from '../rules/maths';
+import { camp } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
 import type { Kind } from '../rules/species';
 import type { World } from '../rules/world';
@@ -22,6 +23,7 @@ export class Sound {
   private wind!: { gain: GainNode; tone: BiquadFilterNode };
   private walked = 0;
   private nextBird = 3;
+  private nextCrackle = 0;
   private muted = false;
 
   /** Browsers only allow sound after a click, so this runs when play starts. */
@@ -98,6 +100,13 @@ export class Sound {
       else if (what === 'pickedUp') this.burst(0.1, 2600, 0.06);
       else if (what === 'bone') this.burst(near * 0.6, 1500, 0.05, side);
       else if (what === 'bandaged') this.burst(0.14, 1900, 0.3);
+    }
+
+    this.nextCrackle -= seconds;
+    const warm = clamp(1 - distance(hunter, camp.fire) / 25, 0, 1) ** 2;
+    if (this.nextCrackle <= 0) {
+      this.nextCrackle = 0.04 + Math.random() ** 2 * 0.5;
+      if (warm > 0) this.burst(warm * (0.05 + Math.random() * 0.12), 1500 + Math.random() * 2500, 0.03, Math.sin(turn(directionTo(hunter, camp.fire), facing)));
     }
 
     this.nextBird -= seconds;

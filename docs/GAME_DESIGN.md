@@ -303,7 +303,6 @@ Spray does no damage. Animals smell you from three times as far, fading back to 
 | Survives a muscle hit | 35 times in 100 |
 | Size | × 0.9 to 1.2 |
 
-After taking a pelt you can keep hunting the same day, or sleep until dawn.
 
 ### How the bear behaves
 
@@ -318,7 +317,7 @@ A bear that notices you from a distance runs. It stands its ground when you are 
 
 The shoulder bone stops an arrow, so aim just behind the front leg. Arrows pass by the cub, so it cannot be hunted.
 
-At zero health you wake at 5:30 the next morning with full health. You lose the pelts you were carrying. You keep your weapons, your saved money and everything the animals remember. Pelts turn into saved money when you sleep.
+At zero health you wake at 5:30 the next morning with full health. You lose the pelts you were carrying. You keep your weapons, your saved money and everything the animals remember.
 
 | Item | Bear |
 | --- | --- |
@@ -332,6 +331,16 @@ At zero health you wake at 5:30 the next morning with full health. You lose the 
 | Hides after a scare | 1.5 hours |
 | Size | Old bear 1.0 to 1.3, mother 0.86 to 0.98 |
 | Bandages | 3 to start each day, 3 seconds standing still for each |
+
+### Camp, sleep and saving
+
+Your camp is a pine-branch shelter and a fire, south-east in the meadow. You start there, and wake there after sleeping or being beaten. The screen always shows how far away it is, and in which direction.
+
+Hold the use key beside the shelter to sleep until 5:30. Your pelts are sold, your health is full, and you have at least 10 arrows and 3 bandages. You cannot sleep with an angry bear within 60 metres. Pelts are lost if you are beaten before you get them back to camp.
+
+The same meadow carries on overnight. Animals keep their memories, and wounds they were going to survive are mended. Any animal that died, or was dying, is replaced by a new one that has never met you. This stands in for the seasons and herds of the living valley.
+
+Saving keeps the exact moment, including every animal, track and arrow. There is one hunt at a time.
 
 ### Species values
 

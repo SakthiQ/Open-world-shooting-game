@@ -8,7 +8,6 @@ import { View, type Gaze } from './graphics/view';
 import type { Animal } from './rules/animal';
 import { distance } from './rules/maths';
 import { canSee, groundAt } from './rules/meadow';
-import { Pack } from './rules/pack';
 import { World } from './rules/world';
 import { tuning } from './settings/tuning';
 import { Sound } from './sound/sound';
@@ -17,18 +16,24 @@ import { FrameRate } from './ui/frameRate';
 import { find, Hud } from './ui/hud';
 import { Menu } from './ui/menu';
 import { Morning } from './ui/morning';
-import { Result } from './ui/result';
+import { keep, lastTime } from './ui/storage';
+import { dollars, Result } from './ui/result';
 import { TestPanel } from './ui/testPanel';
 
 const canvas = find<HTMLCanvasElement>('#view');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const menu = new Menu();
-/** Money and pelts, which last from one day to the next. */
-const pack = new Pack();
-const newWorld = (): World => new World(Date.now() % 100000, menu.choices.mode, pack);
-let world = newWorld();
+const newWorld = (): World => new World(Date.now() % 100000, menu.choices.mode);
+const found = lastTime();
+const before = found === 'damaged' ? undefined : found;
+if (found === 'damaged') menu.note('Your last hunt could not be opened, so this is a new one.');
+if (before) menu.welcomeBack();
+/** The hunt goes on from day to day, and waits while you try the stalk test. */
+let hunt = before?.world;
+let world = menu.choices.mode === 'hunt' ? hunt ??= newWorld() : newWorld();
 const view = new View(canvas, await loadModels(), menu.choices.quality, calm);
 const controls = new Controls(canvas);
+if (before && world === hunt) Object.assign(controls.gaze, before.look);
 const sound = new Sound();
 const hud = new Hud();
 const result = new Result();
@@ -52,15 +57,37 @@ function stop(): void {
   hud.show(false);
 }
 
+let unsaved = 0;
+function remember(): void {
+  unsaved = 0;
+  if (world === hunt && !keep(world, controls.gaze)) menu.note('This browser is not saving your hunt. It will be gone when you close this tab.');
+}
+
 function pause(): void {
+  remember();
   stop();
   menu.open();
 }
 
+menu.standing = () => {
+  if (!hunt) return '';
+  const { clock, pack } = hunt;
+  const pelts = pack.carried.length;
+  return `Day ${clock.day}, ${clock.label}. You have ${dollars(pack.money)} saved${pelts ? ` and ${pelts === 1 ? 'a pelt' : `${pelts} pelts`} to take back to camp` : ''}.`;
+};
+menu.onFresh = () => {
+  world = hunt = new World(Date.now() % 100000, 'hunt');
+  facePast();
+  remember();
+};
+
 menu.onPlay = () => {
-  // Changing what to play starts over.
-  if (world.mode !== menu.choices.mode) world = newWorld();
+  if (world.mode !== menu.choices.mode) {
+    world = menu.choices.mode === 'hunt' ? hunt ??= newWorld() : newWorld();
+    if (before && world === before.world) Object.assign(controls.gaze, before.look);
+  }
   hudFor(world);
+  remember();
   begin();
 };
 
@@ -70,19 +97,20 @@ function hudFor(w: World): void {
   shown = w;
 }
 
+/** Looks out over the meadow from camp. */
+function facePast(): void {
+  controls.gaze.yaw = Math.PI;
+  controls.gaze.pitch = -0.03;
+}
+
 function setOut(): void {
   hud.reset(world.mode);
   shown = world;
-  controls.gaze.yaw = Math.PI;
-  controls.gaze.pitch = -0.03;
+  facePast();
+  remember();
   begin();
 }
 
-result.onAgain = () => {
-  pack.bringBack();
-  world = newWorld();
-  setOut();
-};
 morning.onRise = setOut;
 
 result.onKeep = begin;
@@ -112,6 +140,8 @@ controls.onPress = (key) => {
 };
 controls.onReleased = () => { if (controls.active && !panel.isOpen) pause(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && controls.active) pause(); });
+// Closing the tab. Nothing is lost, even in the middle of a hunt.
+addEventListener('pagehide', remember);
 addEventListener('resize', () => view.resize());
 
 const towards = new Vector3();
@@ -160,15 +190,24 @@ view.renderer.setAnimationLoop((now) => {
     sound.update(seconds, world, gaze.yaw);
     hud.update(seconds, world, controls, gaze.closer ? animalInView() : undefined, view.marks.showing);
     panel.update(seconds);
+    if ((unsaved += seconds) > tuning.save.every) remember();
     if (world.happenings.some((h) => h.what === 'harvested') && world.harvest) {
       stop();
       document.exitPointerLock();
-      result.show(world.harvest, pack);
+      remember();
+      result.show(world.harvest, world.pack);
     }
     if (world.beaten) {
       stop();
       document.exitPointerLock();
-      morning.show(world.wake(), pack);
+      const lost = world.wake();
+      remember();
+      morning.beaten(lost, world.pack);
+    } else if (world.happenings.some((h) => h.what === 'slept')) {
+      stop();
+      document.exitPointerLock();
+      remember();
+      morning.slept(world.clock.day, world.sold, world.pack);
     }
   }
   view.watched = panel.animal;
@@ -178,4 +217,4 @@ view.renderer.setAnimationLoop((now) => {
 menu.open();
 
 // Lets automatic browser checks reach inside. Left out of the published game.
-if (import.meta.env.DEV) Object.assign(window, { game: { get world() { return world; }, view, controls, menu, panel, result, pack } });
+if (import.meta.env.DEV) Object.assign(window, { game: { get world() { return world; }, view, controls, menu, panel, result, remember } });

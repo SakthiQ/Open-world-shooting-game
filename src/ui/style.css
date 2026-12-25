@@ -141,8 +141,23 @@ p, h1, h2, dl, dd { margin: 0; }
   cursor: pointer;
 }
 .secondary:hover { border-color: var(--text-quiet); }
-.ways-on { display: grid; gap: var(--s2); margin-top: var(--s6); }
-.ways-on .primary { margin-top: 0; }
+.plain {
+  display: block;
+  min-height: 40px;
+  margin: var(--s2) auto 0;
+  padding: var(--s1) var(--s4);
+  border: 0;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--text-quiet);
+  font: 500 17px/1.2 var(--sans);
+  cursor: pointer;
+}
+.plain:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.sure { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.sure div { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin-top: var(--s3); }
+.sure .secondary { font-size: 16px; }
+.warn { color: var(--warm); }
 
 .keys { display: grid; gap: var(--s1); margin-top: var(--s6); }
 .keys div { display: grid; grid-template-columns: 172px 1fr; align-items: center; min-height: 30px; }

@@ -12,7 +12,7 @@ A slow, first-person hunting game for the browser, set in a remote valley in 190
 | 0. Setup | An empty scene, online at a link | Done |
 | 1. Stalk test | Sneaking up on one deer that remembers you | Built, play test still to run |
 | 2. One full hunt | Tracking, bow, blood trail and pelt price | Ready to play test |
-| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit, squirrel, skunk and black bear ready to play test |
+| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit, squirrel, skunk, black bear, camp and saving ready to play test |
 | 4. Living valley | Two regions of free hunting. **First public release** | |
 | 5. Making things | Weapon building, home and wagon | |
 | 6. Story | Town, people, four chapters, three endings | |
@@ -33,6 +33,10 @@ Then open the address it prints. `npm test` checks the rules, and `npm run build
 
 `npm run offline` packs the whole game into one file, `offline/Wilderness-Trail.html`. Double-click it to play. It needs no internet, no install and no other files, so you can copy it to a USB stick or send it to a friend.
 
+## Your hunt is saved
+
+The game saves in your browser every 20 seconds, and when you pause, sleep, take a pelt or close the tab. The save stays in that one browser on that one computer. Clearing the browser's data erases it, and the offline file keeps its own. **New game** in the pause menu starts over.
+
 ## Controls
 
 | Key | Action |
@@ -44,7 +48,7 @@ Then open the address it prints. `npm test` checks the rules, and `npm run build
 | F | Hold for Tracking Focus |
 | Left mouse or Space | Hold to draw the bow, let go to shoot |
 | X | Lower the bow without shooting |
-| E | Pick up an arrow, or hold to take the pelt |
+| E | Pick up an arrow, or hold to take a pelt, or to sleep beside the shelter |
 | B | Stand still and hold to use a bandage |
 | Esc | Pause |
 | T | Test panel: what an animal senses and remembers, with buttons to pick one and stand near it. **Keep this from play testers, because it gives the secret away** |
@@ -53,7 +57,7 @@ Then open the address it prints. `npm test` checks the rules, and `npm run build
 
 | Folder | What is in it |
 | --- | --- |
-| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts`, `rabbit.ts`, `squirrel.ts`, `skunk.ts` and `bear.ts` hold what is special to each. `roamer.ts` is the daily round that the deer and bears share, `health.ts` is your health, and `pack.ts` is your money and pelts |
+| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts`, `rabbit.ts`, `squirrel.ts`, `skunk.ts` and `bear.ts` hold what is special to each. `roamer.ts` is the daily round that the deer and bears share, `health.ts` is your health, `pack.ts` is your money and pelts, `residents.ts` decides which animal lives where, and `save.ts` turns a hunt into text and back |
 | `src/graphics` | Everything drawn in 3D |
 | `src/settings` | `tuning.ts`, the one file with every number to adjust |
 | `src/sound` | Sound |

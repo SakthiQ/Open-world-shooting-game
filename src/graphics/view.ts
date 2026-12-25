@@ -8,6 +8,7 @@ import { groundAt } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
 import { Arrows } from './arrows';
+import { Camp } from './camp';
 import { Daylight } from './daylight';
 import { Grass } from './grass';
 import { makeCreek, makeGround, makeMaps } from './ground';
@@ -39,6 +40,7 @@ export class View {
   private readonly scene = new Scene();
   private readonly hands: Hands;
   private readonly arrows: Arrows;
+  private readonly camp: Camp;
   private readonly sky: Sky;
   private readonly grass: Grass;
   private readonly pollen: Pollen;
@@ -59,6 +61,7 @@ export class View {
 
     this.herd = new Herd(models);
     this.arrows = new Arrows(models.hunter.getObjectByName('arrow')!.clone());
+    this.camp = new Camp(calm);
     this.hands = new Hands(models.hunter, calm);
     this.camera.add(this.hands.group);
     this.sky = new Sky(this.daylight);
@@ -72,7 +75,7 @@ export class View {
 
     this.scene.add(
       this.sky.mesh, makeGround(this.grass.material.uniforms.reach as { value: number }), makeCreek(), makeScenery(), this.grass.group,
-      this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
+      this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camp.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
     );
     this.setQuality(quality);
     this.resize();
@@ -134,6 +137,7 @@ export class View {
     this.marks.plain.visible = hunting;
     this.marks.update(seconds, world, light);
     this.arrows.update(world.arrows);
+    this.camp.update(seconds, wind, light.horizon, light.darkness);
     // Out of the way while looking closer.
     this.hands.group.visible = hunting && (aiming || !gaze.closer);
     this.hands.update(seconds, world.bow, hunter.speed);

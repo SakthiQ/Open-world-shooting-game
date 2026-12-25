@@ -2,7 +2,9 @@ import { tuning } from '../settings/tuning';
 import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
 import type { Cause } from '../rules/memory';
-import { distance } from '../rules/maths';
+import { directionTo, distance } from '../rules/maths';
+import { camp } from '../rules/meadow';
+import { dollars } from './result';
 import { compassPoint, read, type Sign } from '../rules/signs';
 import { scentReach } from '../rules/senses';
 import { Bear, type Stand } from '../rules/bear';
@@ -38,7 +40,7 @@ export class Hud {
     sign: find('#sign'), signTitle: find('#signTitle'), signDetail: find('#signDetail'),
     prompt: find<HTMLElement>('#prompt'), promptKey: find('#promptKey'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
     hurt: find<HTMLElement>('#hurt'), health: find<HTMLElement>('#health'), healthName: find('#healthName'), healthBar: find<HTMLElement>('#healthBar'), bandages: find('#bandages'), mend: find<HTMLElement>('#mend'),
-    kit: find<HTMLElement>('#kit'), stink: find<HTMLElement>('#stink'), stinkFor: find('#stinkFor'), stinkBar: find<HTMLElement>('#stinkBar'), haze: find<HTMLElement>('#haze'), arrows: find('#arrows'), focusBar: find<HTMLElement>('#focusBar'),
+    kit: find<HTMLElement>('#kit'), stink: find<HTMLElement>('#stink'), stinkFor: find('#stinkFor'), stinkBar: find<HTMLElement>('#stinkBar'), haze: find<HTMLElement>('#haze'), arrows: find('#arrows'), pelts: find<HTMLElement>('#pelts'), focusBar: find<HTMLElement>('#focusBar'),
   };
   private closest = Infinity;
   private reached = 0;
@@ -138,7 +140,7 @@ export class Hud {
     this.parts.arrow.style.transform = `rotate(${controls.gaze.yaw - wind.direction + Math.PI}rad)`;
     this.parts.edges.style.opacity = String(focusShowing);
     this.parts.dot.style.opacity = String(Math.min(1, bow.draw * 1.6));
-    this.parts.promptBar.style.transform = `scaleX(${health.wrapping || world.harvesting})`;
+    this.parts.promptBar.style.transform = `scaleX(${health.wrapping || world.harvesting || world.settling})`;
     this.parts.focusBar.style.transform = `scaleX(${world.focus.charge})`;
     // Text changes a few times a second, which is quicker than anyone reads.
     this.wait -= seconds;
@@ -147,7 +149,7 @@ export class Hud {
 
     const set = (part: Element, text: string): void => { if (part.textContent !== text) part.textContent = text; };
     set(this.parts.time, `Day ${world.clock.day}, ${world.clock.label}`);
-    set(this.parts.closest, hunting ? `Facing ${compassPoint(controls.gaze.yaw + Math.PI)}`
+    set(this.parts.closest, hunting ? `Facing ${compassPoint(controls.gaze.yaw + Math.PI)}. ${this.campIs(hunter)}`
       : this.closest < 120 ? `Closest ${Math.round(this.closest)} m${this.reached ? `, reached ${this.reached === 1 ? 'once' : `${this.reached} times`}` : ''}` : '');
     set(this.parts.windName, wind.speed < 2.4 ? 'Light' : wind.speed < 4.6 ? 'Steady' : 'Strong');
     if (hunter.sprayed > 0) {
@@ -166,10 +168,18 @@ export class Hud {
     if (hunting) this.hunt(world, set);
   }
 
+  private campIs(hunter: World['hunter']): string {
+    const away = distance(hunter, camp.fire);
+    return away < 10 ? 'At camp' : `Camp ${Math.round(away / 5) * 5} m ${compassPoint(directionTo(hunter, camp.fire))}`;
+  }
+
   private hunt(world: World, set: (part: Element, text: string) => void): void {
     const { hunter, bow, signs, focus, clock } = world;
     set(this.parts.arrows, bow.arrows === 1 ? '1 arrow' : `${bow.arrows} arrows`);
 
+    const { pack } = world;
+    this.parts.pelts.hidden = pack.carried.length === 0;
+    set(this.parts.pelts, `${pack.carried.length} ${pack.carried.length === 1 ? 'pelt' : 'pelts'}, ${dollars(pack.carriedWorth)}`);
     const { health } = hunter;
     set(this.parts.healthName, `Health ${Math.ceil(health.points)}`);
     set(this.parts.bandages, health.bandages === 1 ? '1 bandage' : `${health.bandages || 'No'} bandages`);
@@ -190,11 +200,11 @@ export class Hud {
     }
 
     const arrow = world.arrowNearby();
-    this.parts.prompt.hidden = !(wrapping || beside || arrow);
+    this.parts.prompt.hidden = !(wrapping || beside || arrow || world.canSleep);
     set(this.parts.promptKey, wrapping ? 'B' : 'E');
-    set(this.parts.promptText, wrapping ? 'Keep still' : beside ? 'Hold to take the pelt' : 'Pick up the arrow');
+    set(this.parts.promptText, wrapping ? 'Keep still' : beside ? 'Hold to take the pelt' : arrow ? 'Pick up the arrow' : pack.carried.length ? 'Hold to sleep and sell your pelts' : 'Hold to sleep until dawn');
 
-    set(this.parts.next, beside ? '' : !world.quarry
+    set(this.parts.next, beside ? '' : !world.quarry && pack.carried.length ? 'Take your pelts back to camp and sleep to sell them, or keep hunting.' : !world.quarry
       ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, short grass, old bare pines, dug-up earth and berry bushes. Hold F to search for tracks.'
       : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');
   }

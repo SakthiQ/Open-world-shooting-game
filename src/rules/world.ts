@@ -1,20 +1,18 @@
 import { tuning } from '../settings/tuning';
 import type { Animal, AnimalSound } from './animal';
-import { Bear, Cub } from './bear';
 import { pierce, type Organ, type Vec } from './body';
 import { Bow, fly, hasLanded, sightLift, type Arrow } from './bow';
 import { Clock, type Mode } from './clock';
 import { Deer } from './deer';
 import { Focus } from './focus';
 import { Hunter, type Steps } from './hunter';
-import { distance, mix, randomFrom } from './maths';
-import { dens, groundAt, oldPines, spots, warrens } from './meadow';
+import { distance, randomFrom } from './maths';
+import { camp, groundAt, spots } from './meadow';
 import { Pack } from './pack';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
-import { Rabbit } from './rabbit';
+import { cubHome, homes, motherHome, moveIn } from './residents';
 import { Signs } from './signs';
 import { Skunk } from './skunk';
-import { Squirrel } from './squirrel';
 import { Wind } from './wind';
 
 const step = 1 / 60;
@@ -33,14 +31,13 @@ export interface Actions {
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, bandage: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept';
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
 export interface Harvest extends Worth { animal: string; hits: readonly Organ[]; why: string; pays: number; minutes: number }
 
-/** A safe place to wake up, until there is a real camp. */
-const start = { x: 14, z: -160 };
+const { start } = camp;
 
 /** Everything that happens in the meadow, with no graphics. */
 export class World {
@@ -49,8 +46,6 @@ export class World {
   readonly hunter = new Hunter(start.x, start.z);
   /** Everything alive or dead in the meadow. */
   readonly animals: Animal[] = [];
-  /** The deer is in every mode, and the stalk test is about it alone. */
-  readonly deer: Deer;
   readonly signs = new Signs();
   readonly focus = new Focus();
   readonly bow = new Bow();
@@ -62,37 +57,48 @@ export class World {
   harvest: Harvest | undefined;
   /** 0 to 1 while harvesting. */
   harvesting = 0;
+  /** 0 to 1 while settling down to sleep. */
+  settling = 0;
+  /** What last night's sleep sold. */
+  sold = { pelts: 0, worth: 0 };
   /** True from the moment your health runs out until you wake. Nothing moves meanwhile. */
   beaten = false;
+  /** How many nights you have slept through. */
+  nights = 0;
   private owed = 0;
   private readonly random: () => number;
 
-  constructor(seed = 1, readonly mode: Mode = 'stalk', readonly pack = new Pack()) {
+  constructor(
+    readonly seed = 1, readonly mode: Mode = 'stalk', readonly pack = new Pack(),
+    /** False when a save is about to be put back, which has its own past. */
+    lived = true,
+  ) {
     this.random = randomFrom(seed);
     this.wind = new Wind(1 + this.random() * 40);
-    const home = spots.find((s) => s.need === 'food')!;
-    this.deer = new Deer(home.x, home.z, this.random, mode === 'hunt' ? mix(...tuning.deer.sizes, this.random()) : 1);
-    this.animals.push(this.deer);
-    // Everything but the deer has its own luck, so adding one never changes the others.
     if (mode === 'hunt') {
-      const luck = (i: number): (() => number) => randomFrom(seed * 7919 + i);
-      warrens.forEach((home, i) => this.animals.push(new Rabbit(home, luck(i + 1))));
-      oldPines.forEach((home, i) => this.animals.push(new Squirrel(home, luck(i + 11))));
-      dens.forEach((home, i) => this.animals.push(new Skunk(home, luck(i + 21))));
-      const mother = new Bear('mother', luck(32));
-      this.animals.push(new Bear('old', luck(31)), mother, new Cub(mother, luck(33)));
+      // Everything but the deer has its own luck, so adding one never changes the others.
+      for (const home of homes) this.animals.push(moveIn(home, home === 0 ? this.random : this.luckFor(home), this.animals));
+    } else {
+      const { x, z } = spots.find((s) => s.need === 'food')!;
+      this.animals.push(new Deer(x, z, this.random));
     }
     this.clock = new Clock(mode, mode === 'hunt' ? tuning.clock.startHour - 24 : undefined);
     // The animals have already lived a day here, so there are tracks to find.
-    if (mode === 'hunt') while (this.clock.total < tuning.clock.startHour) this.advance(1 / 10, false);
+    if (mode === 'hunt' && lived) while (this.clock.total < tuning.clock.startHour) this.advance(1 / 10, false);
   }
+
+  /** The deer is in every mode, and the stalk test is about it alone. */
+  get deer(): Deer { return this.animals.find((a) => a instanceof Deer)!; }
+
+  /** New luck each night, so whoever moves in is never a copy of the one before. */
+  private luckFor(home: number): () => number { return randomFrom(this.seed * 7919 + home + this.nights * 1000); }
 
   /** Advances by real time, in small equal steps so speed never changes the outcome. */
   tick(seconds: number, steps: Steps, actions: Actions = idle): void {
     this.happenings = [];
     this.calls = [];
     this.owed += Math.min(seconds, 0.25);
-    while (this.owed >= step && !this.beaten) {
+    while (this.owed >= step && !this.beaten && !this.happenings.some((h) => h.what === 'slept')) {
       this.owed -= step;
       this.hunter.tick(step, steps);
       this.advance(step, true);
@@ -100,24 +106,59 @@ export class World {
     }
   }
 
+  /** Sells today's pelts and sleeps until dawn. The same meadow carries on, and so does what it remembers. */
+  sleep(): { pelts: number; worth: number } {
+    const sold = { pelts: this.pack.carried.length, worth: this.pack.carriedWorth };
+    this.pack.bringBack();
+    this.untilMorning();
+    return sold;
+  }
+
   /**
    * After losing all your health, you wake in a safe place the next morning.
    * The day and today's pelts are gone. The valley, and what it remembers, is not.
    */
   wake(): { pelts: number; worth: number } {
-    const { hunter, bow } = this;
     const lost = this.pack.lose();
+    this.untilMorning();
+    return lost;
+  }
+
+  /** Beside the shelter, with nothing angry nearby. */
+  get canSleep(): boolean {
+    return this.mode === 'hunt' && distance(this.hunter, camp.shelter) < tuning.camp.sleepWithin
+      && !this.animals.some((a) => a.mood === 'defending' && distance(a, this.hunter) < tuning.camp.safeBeyond);
+  }
+
+  private untilMorning(): void {
+    const { hunter, bow } = this;
     this.beaten = false;
-    this.owed = 0;
+    this.owed = this.harvesting = this.settling = 0;
+    this.happenings = [];
+    this.calls = [];
+    this.arrows.length = 0;
+    this.nights++;
+    this.renew();
     this.skip(((tuning.clock.startHour - this.clock.hour + 24) % 24) || 24);
     hunter.x = start.x;
     hunter.z = start.z;
     hunter.sprayed = 0;
     hunter.health.rest();
     bow.arrows = Math.max(bow.arrows, tuning.bow.arrows);
-    // Whatever you had wounded got away.
-    for (const { hunt } of this.animals) if (hunt.sinceHit !== undefined && !hunt.taken) { hunt.lost = true; delete hunt.sinceHit; }
-    return lost;
+  }
+
+  /** Overnight, small wounds mend, and another animal moves in wherever one died or was dying. */
+  private renew(): void {
+    const before = new Map(this.animals.map((a) => [a.homeNumber, a]));
+    this.animals.length = 0;
+    for (const home of homes) {
+      const was = before.get(home);
+      // A cub belongs to its own mother, so they leave together.
+      const orphan = home === cubHome && before.get(motherHome) !== this.animals.find((a) => a.homeNumber === motherHome);
+      if (was?.life === 'well' && !orphan) { was.heal(); this.animals.push(was); continue; }
+      if (was) this.signs.forget(was);
+      this.animals.push(moveIn(home, this.luckFor(home), this.animals));
+    }
   }
 
   /** Jumps ahead for testing. The animals cannot notice the hunter while time is skipped. */
@@ -197,6 +238,12 @@ export class World {
       this.harvesting = Math.max(0, this.harvesting - seconds * 3);
       if (actions.use) this.pickUp();
     }
+
+    if (!actions.use || beside || !this.canSleep) { this.settling = Math.max(0, this.settling - seconds * 3); return; }
+    this.settling += seconds / tuning.camp.sleepSeconds;
+    if (this.settling < 1) return;
+    this.sold = this.sleep();
+    this.happenings.push({ what: 'slept' });
   }
 
   private loose(speed: number, yaw: number, pitch: number): void {

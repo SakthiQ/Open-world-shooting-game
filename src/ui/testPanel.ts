@@ -1,6 +1,6 @@
 import { tuning } from '../settings/tuning';
 import { distance } from '../rules/maths';
-import { spots } from '../rules/meadow';
+import { camp, spots } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
 import { Bear } from '../rules/bear';
 import { Roamer } from '../rules/roamer';
@@ -49,6 +49,7 @@ export class TestPanel {
         <button type="button" data-do="forget" data-memory>Clear memory</button>
         <button type="button" data-do="near">Stand 20 m away</button>
         <button type="button" data-do="calm">Calm it down</button>
+        <button type="button" data-do="camp">Go to camp</button>
       </div>`;
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-id]')) this.parts[el.dataset.id!] = el;
     this.fill = this.root.querySelector<HTMLElement>('.meter i')!;
@@ -91,6 +92,7 @@ export class TestPanel {
     if (action === 'scare') animal.memory?.scare(animal, 'sight');
     if (action === 'forget' && animal.memory) animal.memory.places = [];
     if (action === 'calm') { animal.awareness = 0; animal.hideLeft = 0; }
+    if (action === 'camp') Object.assign(world.hunter, camp.start);
     if (action === 'near') {
       const side = animal.heading + Math.PI / 2;
       world.hunter.x = animal.x + Math.sin(side) * this.standAt;
