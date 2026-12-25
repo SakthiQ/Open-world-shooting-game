@@ -52,7 +52,7 @@ Then open the address it prints. `npm test` checks the rules, and `npm run build
 
 | Folder | What is in it |
 | --- | --- |
-| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly |
+| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts` is only what is special to the deer |
 | `src/graphics` | Everything drawn in 3D |
 | `src/settings` | `tuning.ts`, the one file with every number to adjust |
 | `src/sound` | Sound |

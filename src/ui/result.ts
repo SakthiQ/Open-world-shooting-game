@@ -41,7 +41,7 @@ export class Result {
 
     const quality = { 1: '0.4', 2: '1.0', 3: '1.5' }[h.stars];
     const rows: [string, string][] = [
-      ['Whitetail deer', dollars(h.base)],
+      [h.animal, dollars(h.base)],
       [`${h.stars} ${h.stars === 1 ? 'star' : 'stars'}`, `× ${quality}`],
       ['Size', `× ${h.size.toFixed(1)}`],
       ['Freshness', `× ${h.fresh.toFixed(2)}`],

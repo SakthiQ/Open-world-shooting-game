@@ -1,12 +1,14 @@
 import { tuning } from '../settings/tuning';
 import { distance } from '../rules/maths';
 import { spots } from '../rules/meadow';
+import type { Animal } from '../rules/animal';
+import { Deer } from '../rules/deer';
 import type { World } from '../rules/world';
 import { find } from './hud';
 
 const row = (name: string, id: string): string => `<dt>${name}</dt><dd data-id="${id}"></dd>`;
 
-/** Shows what the deer senses and remembers. It gives the secret away, so testers should not see it. */
+/** Shows what one animal senses and remembers. It gives the secret away, so testers should not see it. */
 export class TestPanel {
   onToggle: (open: boolean) => void = () => {};
   private readonly root = find<HTMLElement>('#panel');
@@ -45,6 +47,9 @@ export class TestPanel {
 
   get isOpen(): boolean { return !this.root.hidden; }
 
+  /** The one being shown. */
+  get animal(): Animal { return this.world().deer; }
+
   toggle(): void {
     this.root.hidden = !this.root.hidden;
     this.onToggle(this.isOpen);
@@ -52,17 +57,18 @@ export class TestPanel {
 
   private act(action: string): void {
     const world = this.world();
+    const { animal } = this;
     const { hour, isNight } = world.clock;
     if (action === 'hour') world.skip(1);
     if (action === 'turn') world.skip(((isNight ? tuning.clock.nightEnds : tuning.clock.nightStarts) - hour + 24) % 24 + 0.05);
-    if (action === 'scare') world.deer.memory.scare(world.deer, 'sight');
-    if (action === 'forget') world.deer.memory.places = [];
-    if (action === 'calm') { world.deer.awareness = 0; world.deer.hideLeft = 0; }
+    if (action === 'scare') animal.memory?.scare(animal, 'sight');
+    if (action === 'forget' && animal.memory) animal.memory.places = [];
+    if (action === 'calm') { animal.awareness = 0; animal.hideLeft = 0; }
     if (action === 'near') {
-      const side = world.deer.heading + Math.PI / 2;
-      world.hunter.x = world.deer.x + Math.sin(side) * 20;
-      world.hunter.z = world.deer.z + Math.cos(side) * 20;
-      world.deer.awareness = 0;
+      const side = animal.heading + Math.PI / 2;
+      world.hunter.x = animal.x + Math.sin(side) * 20;
+      world.hunter.z = animal.z + Math.cos(side) * 20;
+      animal.awareness = 0;
     }
   }
 
@@ -71,20 +77,21 @@ export class TestPanel {
     this.wait -= seconds;
     if (this.wait > 0) return;
     this.wait = 0.1;
-    const { deer, hunter, wind, clock } = this.world();
+    const { hunter, wind, clock } = this.world();
+    const { animal } = this;
     const set = (id: string, text: string): void => { this.parts[id]!.textContent = text; };
-    this.fill.style.transform = `scaleX(${deer.awareness / 100})`;
-    set('awareness', deer.awareness.toFixed(0));
-    set('mood', deer.mood === 'fleeing' ? `fleeing, ${Math.max(0, deer.hideLeft).toFixed(0)} s left` : `${deer.mood}, ${deer.pose}`);
-    set('goal', deer.goal ? `${deer.goal.name} (${deer.need})` : 'nowhere yet');
-    set('away', `${distance(deer, hunter).toFixed(0)} m`);
-    set('sight', `+${deer.feels.sight.toFixed(1)} a second`);
-    set('sound', `+${deer.feels.sound.toFixed(0)} a second`);
-    set('scent', `+${deer.feels.scent.toFixed(0)} a breath`);
-    set('body', deer.hits.length ? `${deer.life}, ${deer.hits.join(', ')}` : deer.life);
+    this.fill.style.transform = `scaleX(${animal.awareness / 100})`;
+    set('awareness', animal.awareness.toFixed(0));
+    set('mood', animal.mood === 'fleeing' ? `fleeing, ${Math.max(0, animal.hideLeft).toFixed(0)} s left` : `${animal.mood}, ${animal.pose}`);
+    set('goal', animal instanceof Deer && animal.goal ? `${animal.goal.name} (${animal.need})` : 'nowhere yet');
+    set('away', `${distance(animal, hunter).toFixed(0)} m`);
+    set('sight', `+${animal.feels.sight.toFixed(1)} a second`);
+    set('sound', `+${animal.feels.sound.toFixed(0)} a second`);
+    set('scent', `+${animal.feels.scent.toFixed(0)} a breath`);
+    set('body', animal.hits.length ? `${animal.life}, ${animal.hits.join(', ')}` : animal.life);
     set('wind', `${wind.speed.toFixed(1)} m/s`);
-    for (const s of spots) set(s.name, String(deer.memory.scaresAt(s)));
-    const others = deer.memory.places.filter((p) => spots.every((s) => distance(s, p) > tuning.memory.placeRadius)).length;
+    for (const s of spots) set(s.name, String(animal.memory?.scaresAt(s) ?? 0));
+    const others = (animal.memory?.places ?? []).filter((p) => spots.every((s) => distance(s, p) > tuning.memory.placeRadius)).length;
     set('elsewhere', others ? `And ${others} away from its usual places` : '');
     this.root.querySelector<HTMLElement>('[data-do=turn]')!.textContent = clock.isNight ? 'Skip to dawn' : 'Skip to night';
   }

@@ -4,7 +4,7 @@ export type Organ = 'heart' | 'lungs' | 'spine' | 'liver' | 'muscle';
 /** What a body is doing, for the model to act out and for arrows to meet. */
 export type Pose = 'walk' | 'graze' | 'drink' | 'rest' | 'watch' | 'check' | 'stamp' | 'run' | 'hide' | 'down' | 'dead';
 
-/** How low the body sits, and how far the neck tips forward from upright. */
+/** How low the deer's body sits, and how far the neck tips forward from upright. */
 export const stance: Record<Pose, { low: number; neck: number }> = {
   walk: { low: 0, neck: 0.62 },
   graze: { low: 0, neck: 2.35 },
@@ -19,8 +19,8 @@ export const stance: Record<Pose, { low: number; neck: number }> = {
   dead: { low: 0.74, neck: 1.35 },
 };
 
-interface Vec { x: number; y: number; z: number }
-interface Shape { organ: Organ; from: Vec; to: Vec; radius: number; /** Bodies are narrower than they are deep. */ narrow: number }
+export interface Vec { x: number; y: number; z: number }
+export interface Shape { organ: Organ; from: Vec; to: Vec; radius: number; /** Bodies are narrower than they are deep. */ narrow: number }
 
 const v = (x: number, y: number, z: number): Vec => ({ x, y, z });
 const neckBase = v(0, 1.06, 0.5);
@@ -51,11 +51,23 @@ function shapes(neck: number): Shape[] {
   ];
 }
 
+/** One kind of animal's body, as arrows and the model need it. Sizes are for an animal of size 1. */
+export interface Anatomy {
+  stance: Record<Pose, { low: number; neck: number }>;
+  shapes: (neck: number) => Shape[];
+  /** The middle of the chest, standing. */
+  chest: number;
+  /** Nothing solid is outside this box, half its width and length and all its height. */
+  box: Vec;
+}
+export const deerAnatomy: Anatomy = { stance, shapes, chest: 0.93, box: v(0.6, 2, 1.4) };
+
 /** Most serious first. An arrow that passes through several counts as the worst of them. */
 const worst: readonly Organ[] = ['heart', 'lungs', 'spine', 'liver', 'muscle'];
 export const worseOf = (a: Organ, b: Organ): Organ => (worst.indexOf(a) <= worst.indexOf(b) ? a : b);
 
-export interface Target extends Point { heading: number; pose: Pose; size: number }
+/** Something to hit. It has a deer's body unless it says otherwise. */
+export interface Target extends Point { heading: number; pose: Pose; size: number; species?: { anatomy: Anatomy } }
 
 /** Shortest distance from a point to a line between two others. */
 function gap(p: Vec, a: Vec, b: Vec, narrow: number): number {
@@ -71,6 +83,7 @@ function gap(p: Vec, a: Vec, b: Vec, narrow: number): number {
  * or nothing if it misses. Heights are above the ground under the animal.
  */
 export function pierce(target: Target, from: Vec, way: Vec, length: number): { organ: Organ; at: number } | undefined {
+  const { stance, shapes, box } = target.species?.anatomy ?? deerAnatomy;
   const { low, neck } = stance[target.pose];
   const parts = shapes(neck);
   const sin = Math.sin(target.heading);
@@ -85,7 +98,7 @@ export function pierce(target: Target, from: Vec, way: Vec, length: number): { o
   // Once it is in, the arrow carries on through the body.
   for (let d = 0; d <= (organ ? entered + 1 : length); d += 0.02) {
     const p = inside(d);
-    if (Math.abs(p.x) > 0.6 || Math.abs(p.z) > 1.4 || p.y > 2) continue;
+    if (Math.abs(p.x) > box.x || Math.abs(p.z) > box.z || p.y > box.y) continue;
     for (const s of parts) {
       if (gap(p, s.from, s.to, s.narrow) > s.radius) continue;
       if (!organ) entered = d;

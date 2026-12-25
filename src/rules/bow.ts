@@ -1,11 +1,12 @@
 import { tuning } from '../settings/tuning';
+import type { Animal } from './animal';
 import { clamp, type Point } from './maths';
 import { blockers, groundAt } from './meadow';
 import type { Air } from './senses';
 
 const { bow } = tuning;
 
-export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; state: 'flying' | 'stuck' | 'inside'; age: number }
+export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; state: 'flying' | 'stuck' | 'inside'; age: number; /** Which animal it is inside. */ hit?: Animal }
 
 /** How far up the arrow leaves, so it crosses the aiming point at the sighted distance. */
 export const sightLift = Math.atan((bow.gravity * bow.sightedAt) / (2 * bow.speed ** 2));

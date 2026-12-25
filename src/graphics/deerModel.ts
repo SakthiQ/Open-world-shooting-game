@@ -1,9 +1,10 @@
 import { Group, Mesh, type Object3D } from 'three';
 import type { Pose } from '../rules/body';
 import { stance } from '../rules/body';
-import type { Deer } from '../rules/deer';
+import type { Animal } from '../rules/animal';
 import { clamp, directionTo, turn } from '../rules/maths';
 import { groundAt } from '../rules/meadow';
+import type { AnimalModel } from './herd';
 
 interface Leg { hip: Object3D; knee: Object3D; front: boolean; side: number }
 
@@ -29,7 +30,7 @@ const builtTilt = 0.5;
 const bodyHeight = 0.98;
 
 /** Moves the deer's skeleton to match what the rules say it is doing. */
-export class DeerModel {
+export class DeerModel implements AnimalModel {
   readonly group = new Group();
   private readonly body: Object3D;
   private readonly neck: Object3D;
@@ -69,7 +70,7 @@ export class DeerModel {
   /** Makes the next stamp visible. */
   stamp(): void { this.stampFor = 0.4; }
 
-  update(seconds: number, deer: Deer): void {
+  update(seconds: number, deer: Animal): void {
     this.time += seconds;
     const { pose } = deer;
     const target = { ...acting[pose], ...stance[pose], roll: pose === 'dead' ? 1.42 : pose === 'down' ? 0.22 : 0 };
@@ -114,7 +115,7 @@ export class DeerModel {
     for (const leg of this.legs) this.moveLeg(leg, deer, running);
   }
 
-  private moveLeg(leg: Leg, deer: Deer, running: boolean): void {
+  private moveLeg(leg: Leg, deer: Animal, running: boolean): void {
     // Lying on its side, the legs stretch out. Resting, they fold under.
     const stretched = clamp(this.now.roll / 1.42, 0, 1);
     const folded = clamp(this.now.low / 0.56, 0, 1) * (1 - stretched);

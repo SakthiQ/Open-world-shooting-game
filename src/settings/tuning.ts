@@ -56,7 +56,30 @@ export const tuning = {
     },
   },
 
+  // Each kind of animal has its own block, with the same names inside.
   deer: {
+    /** How high its eyes are, and how much room its body needs. */
+    eye: 1.35,
+    girth: 0.5,
+    /** Where to look for it: the middle of the body, and the top of the back. */
+    middle: 1,
+    top: 1.2,
+    peltBase: 5,
+    /** How much bigger or smaller than usual one can be in a full hunt. */
+    sizes: [0.88, 1.24],
+    tracks: {
+      /** Metres between prints while walking, feeding and running. */
+      stride: 0.75,
+      shuffle: 5,
+      bound: 2.6,
+      /** How long a print is, and how far each side of the middle it lands. */
+      length: 0.15,
+      apart: 0.11,
+      /** Game hours between droppings, and how far behind they fall. */
+      droppingHours: 1.6,
+      droppingBehind: 0.8,
+      droppingSize: 0.24,
+    },
     walkSpeed: 1.3,
     grazeSpeed: 0.5,
     fleeSpeed: 14,
@@ -94,10 +117,6 @@ export const tuning = {
     /** Game hours before a sign is gone. */
     mudHours: 48,
     groundHours: 12,
-    stride: 0.75,
-    shuffle: 5,
-    bound: 2.6,
-    droppingHours: 1.6,
     /** Metres between drops of blood, and how far a muscle wound bleeds. */
     bloodEvery: { heart: 0.6, lungs: 0.9, liver: 1.7, spine: 0.3, muscle: 3 },
     muscleBleeds: 70,
@@ -120,11 +139,12 @@ export const tuning = {
     /** How strongly air slows the arrow and pushes it sideways. */
     drag: 0.0016,
     pickUpWithin: 2.4,
+    /** How close an arrow passes before it is worth checking for a hit. */
+    checkWithin: 3,
     startles: 12,
   },
 
   pelt: {
-    base: 5,
     quality: [0, 0.4, 1, 1.5],
     freshLossPerHour: 0.1 / 6,
     leastFresh: 0.3,

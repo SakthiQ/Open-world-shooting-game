@@ -1,7 +1,8 @@
 import { clamp, directionTo, distance, turn } from '../rules/maths';
+import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
 
-/** Simple made-up sounds: wind, your footsteps, and the deer's warnings. No sound files yet. */
+/** Simple made-up sounds: wind, your footsteps, and the animals' warnings. No sound files yet. */
 export class Sound {
   private context: AudioContext | undefined;
   private master!: GainNode;
@@ -46,7 +47,7 @@ export class Sound {
 
   update(seconds: number, world: World, yaw: number): void {
     if (!this.context || this.context.state !== 'running') return;
-    const { hunter, deer, wind, clock } = world;
+    const { hunter, animals, wind, clock } = world;
     const now = this.context.currentTime;
     this.wind.gain.gain.setTargetAtTime(0.015 + wind.speed * 0.011, now, 0.6);
     this.wind.tone.frequency.setTargetAtTime(260 + wind.speed * 70, now, 0.6);
@@ -59,29 +60,33 @@ export class Sound {
       if (hunter.inTallGrass) this.burst(loud * 0.6, 3200, 0.16);
     }
 
-    const away = distance(hunter, deer);
     const facing = yaw + Math.PI;
-    const side = Math.sin(turn(directionTo(hunter, deer), facing));
-    const near = clamp(1 - away / 170, 0, 1) ** 1.6;
-    for (const s of deer.sounds) {
+    /** How loud an animal is from here, and on which side. */
+    const from = (animal: Animal): { near: number; side: number } => ({
+      near: clamp(1 - distance(hunter, animal) / 170, 0, 1) ** 1.6,
+      side: Math.sin(turn(directionTo(hunter, animal), facing)),
+    });
+    for (const animal of animals) for (const s of animal.sounds) {
+      const { near, side } = from(animal);
       if (near <= 0) continue;
       if (s === 'snort') { this.burst(near * 0.6, 900, 0.32, side); this.burst(near * 0.35, 2100, 0.2, side); }
       else this.burst(near * 0.55, 110, 0.12, side);
     }
 
-    for (const h of world.happenings) {
-      if (h === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
-      else if (h === 'hit') this.burst(0.25 + near * 0.6, 150, 0.16, side);
-      else if (h === 'landed') this.burst(0.12, 700, 0.07);
-      else if (h === 'fell') this.burst(near * 0.9, 90, 0.4, side);
-      else if (h === 'pickedUp') this.burst(0.1, 2600, 0.06);
+    for (const { what, to } of world.happenings) {
+      const { near, side } = to ? from(to) : { near: 0, side: 0 };
+      if (what === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
+      else if (what === 'hit') this.burst(0.25 + near * 0.6, 150, 0.16, side);
+      else if (what === 'landed') this.burst(0.12, 700, 0.07);
+      else if (what === 'fell') this.burst(near * 0.9, 90, 0.4, side);
+      else if (what === 'pickedUp') this.burst(0.1, 2600, 0.06);
     }
 
     this.nextBird -= seconds;
     if (this.nextBird <= 0) {
       this.nextBird = 2 + Math.random() * 7;
-      // Birds go quiet at night, and while the deer is running.
-      if (!clock.isNight && deer.mood !== 'fleeing') this.bird();
+      // Birds go quiet at night, and while something is running.
+      if (!clock.isNight && !animals.some((a) => a.mood === 'fleeing')) this.bird();
     }
   }
 

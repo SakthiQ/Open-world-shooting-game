@@ -5,7 +5,8 @@ import '@fontsource/alegreya-sans/latin-500.css';
 import '@fontsource/alegreya-sans/latin-700.css';
 import { loadModels } from './graphics/models';
 import { View, type Gaze } from './graphics/view';
-import { canSee } from './rules/meadow';
+import type { Animal } from './rules/animal';
+import { canSee, groundAt } from './rules/meadow';
 import { World } from './rules/world';
 import { tuning } from './settings/tuning';
 import { Sound } from './sound/sound';
@@ -94,14 +95,24 @@ controls.onReleased = () => { if (controls.active && !panel.isOpen) pause(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && controls.active) pause(); });
 addEventListener('resize', () => view.resize());
 
-const towardsDeer = new Vector3();
+const towards = new Vector3();
 const ahead = new Vector3();
-function deerInView(): boolean {
-  const { deer, hunter } = world;
-  towardsDeer.copy(view.deer.group.position).setY(view.deer.group.position.y + 1).sub(view.camera.position).normalize();
+/** The animal the hunter is looking at, if any. */
+function animalInView(): Animal | undefined {
+  const { animals, hunter } = world;
+  const eye = hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye;
   view.camera.getWorldDirection(ahead);
-  return ahead.dot(towardsDeer) > 0.985
-    && canSee(hunter, hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye, deer, 1.2);
+  let best: Animal | undefined;
+  let closest = 0.985;
+  for (const animal of animals) {
+    const { middle, top } = animal.species.ways;
+    towards.set(animal.x, groundAt(animal.x, animal.z) + middle, animal.z).sub(view.camera.position).normalize();
+    const straight = ahead.dot(towards);
+    if (straight <= closest || !canSee(hunter, eye, animal, top)) continue;
+    best = animal;
+    closest = straight;
+  }
+  return best;
 }
 
 /** Where the hunter is really looking, with the wander of a drawn bow. */
@@ -128,14 +139,15 @@ view.renderer.setAnimationLoop((now) => {
   if (controls.active) {
     world.tick(seconds, steps, controls.actions(gaze.yaw, gaze.pitch));
     sound.update(seconds, world, gaze.yaw);
-    hud.update(seconds, world, controls, gaze.closer && deerInView(), view.marks.showing);
+    hud.update(seconds, world, controls, gaze.closer ? animalInView() : undefined, view.marks.showing);
     panel.update(seconds);
-    if (world.happenings.includes('harvested') && world.harvest) {
+    if (world.happenings.some((h) => h.what === 'harvested') && world.harvest) {
       stop();
       document.exitPointerLock();
       result.show(world.harvest);
     }
   }
+  view.watched = panel.animal;
   view.render(seconds, world, gaze);
   if (rate.tick(real)) rateLabel.textContent = `${rate.fps} fps`;
 });

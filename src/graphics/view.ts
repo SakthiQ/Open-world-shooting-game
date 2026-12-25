@@ -5,13 +5,14 @@ import {
 import { tuning } from '../settings/tuning';
 import { qualities, type Quality } from '../settings/quality';
 import { groundAt } from '../rules/meadow';
+import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
 import { Arrows } from './arrows';
 import { Daylight } from './daylight';
-import { DeerModel } from './deerModel';
 import { Grass } from './grass';
 import { makeCreek, makeGround, makeMaps } from './ground';
 import { Hands } from './hands';
+import { Herd } from './herd';
 import { Markers } from './markers';
 import { Marks } from './marks';
 import type { Models } from './models';
@@ -29,7 +30,9 @@ const closeAimingView = 34;
 export class View {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(wideView, 1, 0.08, 900);
-  readonly deer: DeerModel;
+  /** Which animal the test markers describe. */
+  watched: Animal | undefined;
+  private readonly herd: Herd;
   readonly marks = new Marks();
   readonly markers = new Markers();
   readonly daylight = new Daylight();
@@ -54,7 +57,7 @@ export class View {
     this.renderer.shadowMap.autoUpdate = false;
     this.scene.fog = this.fog;
 
-    this.deer = new DeerModel(models.deer);
+    this.herd = new Herd(models);
     this.arrows = new Arrows(models.hunter.getObjectByName('arrow')!.clone());
     this.hands = new Hands(models.hunter, calm);
     this.camera.add(this.hands.group);
@@ -69,7 +72,7 @@ export class View {
 
     this.scene.add(
       this.sky.mesh, makeGround(this.grass.material.uniforms.reach as { value: number }), makeCreek(), makeScenery(), this.grass.group,
-      this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camera, this.deer.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
+      this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
     );
     this.setQuality(quality);
     this.resize();
@@ -93,7 +96,7 @@ export class View {
   }
 
   render(seconds: number, world: World, gaze: Gaze): void {
-    const { hunter, deer, clock, wind } = world;
+    const { hunter, clock, wind } = world;
     this.daylight.update(clock.hour);
     const light = this.daylight;
 
@@ -125,9 +128,8 @@ export class View {
 
     this.grass.update(seconds, hunter, this.eye, wind, light);
     this.pollen.update(seconds, wind, light, this.renderer.domElement.height);
-    if (deer.sounds.includes('stamp')) this.deer.stamp();
-    this.deer.update(seconds, deer);
-    this.markers.update(world);
+    this.herd.update(seconds, world.animals);
+    this.markers.update(world, this.watched ?? world.deer);
     const hunting = world.mode === 'hunt';
     this.marks.plain.visible = hunting;
     this.marks.update(seconds, world, light);

@@ -6,6 +6,7 @@ import { tuning } from '../settings/tuning';
 import type { Organ } from '../rules/body';
 import { distance } from '../rules/maths';
 import { grassAt, groundAt } from '../rules/meadow';
+import { species } from '../rules/species';
 import type { World } from '../rules/world';
 import type { Daylight } from './daylight';
 
@@ -167,10 +168,10 @@ export class Marks {
       const left = 1 - (now - s.at) / s.lasts;
       const grass = grassAt(s.x, s.z);
       if (s.kind === 'print') {
-        this.place(n, s.x, s.z, s.heading, 0.15 * s.size * (s.running ? 1.15 : 1), 0.02);
+        this.place(n, s.x, s.z, s.heading, species[s.by ?? 'deer'].ways.tracks.length * s.size * (s.running ? 1.15 : 1), 0.02);
         this.paint(n++, 'print', s.mud ? left : left * 0.7, pressed, this.colour.copy(oldGlow).lerp(freshGlow, left ** 3));
       } else if (s.kind === 'dropping') {
-        this.place(n, s.x, s.z, s.heading, 0.24, 0.03);
+        this.place(n, s.x, s.z, s.heading, species[s.by ?? 'deer'].ways.tracks.droppingSize, 0.03);
         this.paint(n++, 'dropping', left, pellet, this.colour.copy(oldGlow).lerp(freshGlow, left ** 3));
       } else {
         // In grass, blood catches on the blades where it can be seen.

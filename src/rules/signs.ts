@@ -2,6 +2,7 @@ import { tuning } from '../settings/tuning';
 import type { Organ } from './body';
 import { distance, type Point } from './maths';
 import { grassAt, creekAt } from './meadow';
+import { species, type Kind, type Species } from './species';
 
 interface Mark extends Point {
   /** Which way the animal was going. */
@@ -10,8 +11,10 @@ interface Mark extends Point {
   at: number;
   lasts: number;
 }
-export interface Print extends Mark { kind: 'print'; running: boolean; size: number; mud: boolean }
-export interface Dropping extends Mark { kind: 'dropping' }
+/** Tracks and droppings show which kind of animal left them. The deer's need not say. */
+interface Left { by?: Kind }
+export interface Print extends Mark, Left { kind: 'print'; running: boolean; size: number; mud: boolean }
+export interface Dropping extends Mark, Left { kind: 'dropping' }
 export interface Blood extends Mark { kind: 'blood'; organ: Organ; spread: number; /** Lies on the ground, not caught in the grass. */ pooled?: boolean }
 export type Sign = Print | Dropping | Blood;
 
@@ -19,63 +22,64 @@ const { signs } = tuning;
 const inWater = (x: number, z: number): boolean => Math.abs(z - creekAt(x)) < 2.6;
 const isMud = (x: number, z: number): boolean => Math.abs(z - creekAt(x)) < 9 && grassAt(x, z) < 0.45;
 
-export interface Walker extends Point { heading: number; speed: number; pose: string; size: number; bleeding: Organ | undefined }
+export interface Walker extends Point { heading: number; speed: number; pose: string; size: number; bleeding: Organ | undefined; species?: Species }
 
-/** Everything the deer leaves behind. */
+/** How far along one animal is to its next print, drop of blood and dropping. */
+interface Trail { walked: number; side: number; bled: number; bledSoFar: number; nextDropping: number; last?: Point }
+
+/** Everything the animals leave behind. */
 export class Signs {
   list: Sign[] = [];
-  private walked = 0;
-  private side = 1;
-  private bled = 0;
-  private bledSoFar = 0;
-  private nextDropping = 0.4;
-  private last: Point | undefined;
+  private readonly trails = new Map<Walker, Trail>();
 
   tick(hours: number, now: number, walker: Walker, random: () => number): void {
-    const moved = this.last ? distance(this.last, walker) : 0;
-    this.last = { x: walker.x, z: walker.z };
+    let trail = this.trails.get(walker);
+    if (!trail) this.trails.set(walker, trail = { walked: 0, side: 1, bled: 0, bledSoFar: 0, nextDropping: 0.4 });
+    const { kind: by, ways: { tracks } } = walker.species ?? species.deer;
+    const moved = trail.last ? distance(trail.last, walker) : 0;
+    trail.last = { x: walker.x, z: walker.z };
     const { x, z, heading, size } = walker;
     const running = walker.pose === 'run';
     const mud = isMud(x, z);
     const lasts = mud ? signs.mudHours : signs.groundHours;
 
-    this.walked += moved;
+    trail.walked += moved;
     // Shuffling about while it feeds leaves far fewer clear prints than walking somewhere.
-    const stride = running ? signs.bound : walker.speed > 0.8 ? signs.stride : signs.shuffle;
-    if (this.walked >= stride) {
-      this.walked = 0;
-      this.side = -this.side;
+    const stride = running ? tracks.bound : walker.speed > 0.8 ? tracks.stride : tracks.shuffle;
+    if (trail.walked >= stride) {
+      trail.walked = 0;
+      trail.side = -trail.side;
       const step = (ahead: number, side: number): void => {
         if (inWater(x, z)) return;
         this.list.push({
-          kind: 'print', heading, at: now, lasts, running, size, mud,
-          x: x + Math.sin(heading) * ahead + Math.cos(heading) * side * 0.11,
-          z: z + Math.cos(heading) * ahead - Math.sin(heading) * side * 0.11,
+          kind: 'print', by, heading, at: now, lasts, running, size, mud,
+          x: x + Math.sin(heading) * ahead + Math.cos(heading) * side * tracks.apart,
+          z: z + Math.cos(heading) * ahead - Math.sin(heading) * side * tracks.apart,
         });
       };
       // A bounding deer lands all four feet close together.
       if (running) for (const [a, s] of [[0.35, 1], [0.3, -1], [-0.2, 0.7], [-0.3, -0.7]] as const) step(a, s);
-      else step(0, this.side);
+      else step(0, trail.side);
     }
 
-    if (walker.pose === 'graze' || walker.pose === 'rest') this.nextDropping -= hours;
-    if (this.nextDropping <= 0) {
-      this.nextDropping = signs.droppingHours * (0.6 + random() * 0.8);
-      this.list.push({ kind: 'dropping', x: x - Math.sin(heading) * 0.8, z: z - Math.cos(heading) * 0.8, heading, at: now, lasts: signs.groundHours * 2 });
+    if (walker.pose === 'graze' || walker.pose === 'rest') trail.nextDropping -= hours;
+    if (trail.nextDropping <= 0) {
+      trail.nextDropping = tracks.droppingHours * (0.6 + random() * 0.8);
+      this.list.push({ kind: 'dropping', by, x: x - Math.sin(heading) * tracks.droppingBehind, z: z - Math.cos(heading) * tracks.droppingBehind, heading, at: now, lasts: signs.groundHours * 2 });
     }
 
-    this.bleed(moved, now, walker, random);
+    this.bleed(trail, moved, now, walker, random);
     if (this.list.length > 0 && random() < 0.002) this.list = this.list.filter((s) => now - s.at < s.lasts);
   }
 
-  private bleed(moved: number, now: number, walker: Walker, random: () => number): void {
+  private bleed(trail: Trail, moved: number, now: number, walker: Walker, random: () => number): void {
     const organ = walker.bleeding;
-    if (!organ) { this.bledSoFar = 0; this.bled = Infinity; return; }
-    this.bled += moved;
-    this.bledSoFar += moved;
-    if (organ === 'muscle' && this.bledSoFar > signs.muscleBleeds) return;
-    if (this.bled < signs.bloodEvery[organ] * (0.7 + random() * 0.6)) return;
-    this.bled = 0;
+    if (!organ) { trail.bledSoFar = 0; trail.bled = Infinity; return; }
+    trail.bled += moved;
+    trail.bledSoFar += moved;
+    if (organ === 'muscle' && trail.bledSoFar > signs.muscleBleeds) return;
+    if (trail.bled < signs.bloodEvery[organ] * (0.7 + random() * 0.6)) return;
+    trail.bled = 0;
     this.list.push({
       kind: 'blood', organ, heading: walker.heading, at: now, lasts: signs.groundHours,
       x: walker.x + (random() - 0.5) * 0.35, z: walker.z + (random() - 0.5) * 0.35, spread: 0.7 + random() * 0.6,
@@ -126,10 +130,10 @@ export function read(sign: Sign, now: number): { title: string; detail: string }
   const hours = now - sign.at;
   if (sign.kind === 'blood') return { title: bloodLooks[sign.organ], detail: `${age(hours)}, heading ${compassPoint(sign.heading)}` };
   if (sign.kind === 'dropping') {
-    return { title: hours < 1 ? 'Droppings, still warm' : hours < 5 ? 'Droppings, soft inside' : 'Droppings, dry', detail: `Whitetail deer. ${age(hours)}` };
+    return { title: hours < 1 ? 'Droppings, still warm' : hours < 5 ? 'Droppings, soft inside' : 'Droppings, dry', detail: `${species[sign.by ?? 'deer'].name}. ${age(hours)}` };
   }
   const edge = hours < 1.5 ? 'crisp edges' : hours < 5 ? 'edges starting to dry' : 'crumbling edges';
-  const depth = sign.size > 1.12 ? 'Deep, a heavy buck' : sign.size > 0.98 ? 'A good-sized buck' : 'Shallow, a light buck';
+  const depth = species[sign.by ?? 'deer'].weight(sign.size);
   return {
     title: `${sign.running ? 'Running' : 'Walking'} ${compassPoint(sign.heading)}`,
     detail: `${depth}. ${age(hours)}, ${edge}`,

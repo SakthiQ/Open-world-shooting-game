@@ -1,4 +1,5 @@
 import { tuning } from '../settings/tuning';
+import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
 import type { Cause } from '../rules/memory';
 import { distance } from '../rules/maths';
@@ -29,7 +30,8 @@ export class Hud {
   private closest = Infinity;
   private reached = 0;
   private close = false;
-  private ran = false;
+  /** The animals that were running a moment ago. */
+  private ran = new Set<Animal>();
   private toastLeft = 0;
   private wait = 0;
   /** What the hunter has worked out so far, which decides the next hint. */
@@ -41,7 +43,8 @@ export class Hud {
   reset(mode: World['mode']): void {
     this.closest = Infinity;
     this.reached = 0;
-    this.close = this.ran = false;
+    this.close = false;
+    this.ran.clear();
     this.found = { track: false, blood: false };
     this.toastLeft = this.wait = 0;
     this.parts.kit.hidden = mode !== 'hunt';
@@ -49,15 +52,18 @@ export class Hud {
     this.parts.prompt.hidden = true;
   }
 
-  update(seconds: number, world: World, controls: Controls, inSight: boolean, focusShowing: number): void {
+  update(seconds: number, world: World, controls: Controls, inSight: Animal | undefined, focusShowing: number): void {
     const { deer, hunter, wind, bow } = world;
     const hunting = world.mode === 'hunt';
     const away = distance(hunter, deer);
-    const running = deer.mood === 'fleeing';
 
-    if (running && !this.ran && deer.hits.length === 0) this.toast(noticed[deer.lastCause]);
-    this.ran = running;
-    if (!running && !hunting) {
+    for (const animal of world.animals) {
+      const running = animal.mood === 'fleeing';
+      if (running && !this.ran.has(animal) && animal.hits.length === 0) this.toast(noticed[animal.lastCause]);
+      if (running) this.ran.add(animal);
+      else this.ran.delete(animal);
+    }
+    if (deer.mood !== 'fleeing' && !hunting) {
       this.closest = Math.min(this.closest, away);
       if (away <= goalDistance && !this.close) {
         this.close = true;
@@ -66,7 +72,7 @@ export class Hud {
       }
     }
     if (away > 30) this.close = false;
-    if (world.happenings.includes('lost')) this.toast('Fifteen minutes have passed. It counts as lost.');
+    if (world.happenings.some((h) => h.what === 'lost')) this.toast('Fifteen minutes have passed. It counts as lost.');
 
     this.toastLeft -= seconds;
     if (this.toastLeft <= 0) this.parts.toast.classList.remove('on');
@@ -91,18 +97,18 @@ export class Hud {
       : hunter.crouched ? 'Crouched in the open' : hunter.running ? 'Running' : 'Standing');
     set(this.parts.noise, hunter.noise > 0 ? `Heard from ${hunter.noise} m` : 'Silent');
 
-    this.parts.range.hidden = !(controls.gaze.closer && inSight);
-    set(this.parts.range, `Deer, ${Math.round(away)} m`);
+    this.parts.range.hidden = !inSight;
+    if (inSight) set(this.parts.range, `${inSight.species.short}, ${Math.round(distance(hunter, inSight))} m`);
     this.parts.hint.hidden = !controls.needsHelp;
     set(this.parts.hint, controls.captureWorks ? 'Click to look around with the mouse' : 'Hold the mouse button and drag to look around');
     if (hunting) this.hunt(world, set);
   }
 
   private hunt(world: World, set: (part: Element, text: string) => void): void {
-    const { deer, hunter, bow, signs, focus, clock } = world;
+    const { hunter, bow, signs, focus, clock } = world;
     set(this.parts.arrows, bow.arrows === 1 ? '1 arrow' : `${bow.arrows} arrows`);
 
-    const beside = deer.life === 'dead' && !world.harvest && distance(hunter, deer) < tuning.pelt.harvestWithin;
+    const beside = world.carcassNearby();
     // Blood is plain to see up close. Everything else needs Tracking Focus.
     const near = signs.nearest(hunter, tuning.signs.readWithin, clock.total);
     const seen: Sign | undefined = near && !beside && (focus.on || near.kind === 'blood') ? near : undefined;
@@ -119,7 +125,7 @@ export class Hud {
     this.parts.prompt.hidden = !(beside || arrow);
     set(this.parts.promptText, beside ? 'Hold to take the pelt' : 'Pick up the arrow');
 
-    set(this.parts.next, beside ? '' : deer.hits.length === 0
+    set(this.parts.next, beside ? '' : !world.quarry
       ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Find its tracks. Try the creek, and hold F to search the ground.'
       : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');
   }
