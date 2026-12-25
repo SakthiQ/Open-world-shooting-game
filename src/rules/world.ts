@@ -7,7 +7,7 @@ import { Deer } from './deer';
 import { Focus } from './focus';
 import { Hunter, type Steps } from './hunter';
 import { distance, randomFrom } from './maths';
-import { groundAt, spots } from './meadow';
+import { camp, groundAt, spots } from './meadow';
 import { Pack } from './pack';
 import { freshness, price, rate, type Stars, type Worth } from './pelt';
 import { cubHome, homes, motherHome, moveIn } from './residents';
@@ -31,14 +31,13 @@ export interface Actions {
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, bandage: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept';
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
 export interface Harvest extends Worth { animal: string; hits: readonly Organ[]; why: string; pays: number; minutes: number }
 
-/** A safe place to wake up, until there is a real camp. */
-const start = { x: 14, z: -160 };
+const { start } = camp;
 
 /** Everything that happens in the meadow, with no graphics. */
 export class World {
@@ -58,6 +57,10 @@ export class World {
   harvest: Harvest | undefined;
   /** 0 to 1 while harvesting. */
   harvesting = 0;
+  /** 0 to 1 while settling down to sleep. */
+  settling = 0;
+  /** What last night's sleep sold. */
+  sold = { pelts: 0, worth: 0 };
   /** True from the moment your health runs out until you wake. Nothing moves meanwhile. */
   beaten = false;
   /** How many nights you have slept through. */
@@ -95,7 +98,7 @@ export class World {
     this.happenings = [];
     this.calls = [];
     this.owed += Math.min(seconds, 0.25);
-    while (this.owed >= step && !this.beaten) {
+    while (this.owed >= step && !this.beaten && !this.happenings.some((h) => h.what === 'slept')) {
       this.owed -= step;
       this.hunter.tick(step, steps);
       this.advance(step, true);
@@ -121,10 +124,16 @@ export class World {
     return lost;
   }
 
+  /** Beside the shelter, with nothing angry nearby. */
+  get canSleep(): boolean {
+    return this.mode === 'hunt' && distance(this.hunter, camp.shelter) < tuning.camp.sleepWithin
+      && !this.animals.some((a) => a.mood === 'defending' && distance(a, this.hunter) < tuning.camp.safeBeyond);
+  }
+
   private untilMorning(): void {
     const { hunter, bow } = this;
     this.beaten = false;
-    this.owed = this.harvesting = 0;
+    this.owed = this.harvesting = this.settling = 0;
     this.happenings = [];
     this.calls = [];
     this.arrows.length = 0;
@@ -229,6 +238,12 @@ export class World {
       this.harvesting = Math.max(0, this.harvesting - seconds * 3);
       if (actions.use) this.pickUp();
     }
+
+    if (!actions.use || beside || !this.canSleep) { this.settling = Math.max(0, this.settling - seconds * 3); return; }
+    this.settling += seconds / tuning.camp.sleepSeconds;
+    if (this.settling < 1) return;
+    this.sold = this.sleep();
+    this.happenings.push({ what: 'slept' });
   }
 
   private loose(speed: number, yaw: number, pitch: number): void {

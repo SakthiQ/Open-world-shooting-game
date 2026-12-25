@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { randomFrom } from '../rules/maths';
 import { bearSpots, blockers, groundAt, oldPines } from '../rules/meadow';
 
-function paint(geometry: BufferGeometry, colour: string): BufferGeometry {
+export function paint(geometry: BufferGeometry, colour: string): BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
   const c = new Color(colour);
   const position = flat.getAttribute('position');

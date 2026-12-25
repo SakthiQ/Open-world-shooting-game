@@ -7,7 +7,7 @@ export type Need = 'food' | 'water' | 'bed';
 export interface Spot extends Point { need: Need; name: string; backup: boolean }
 
 /** Something solid enough to hide behind. */
-export interface Blocker extends Point { radius: number; height: number; kind: 'rock' | 'tree' }
+export interface Blocker extends Point { radius: number; height: number; kind: 'rock' | 'tree' | 'camp' }
 
 const half = tuning.meadow.size / 2;
 
@@ -25,6 +25,12 @@ export const spots: readonly Spot[] = [
   spot('bed', 'West bed', false, -90, 4),
   spot('bed', 'East bed', true, 96, 24),
 ];
+
+/** Your camp: where you start and wake, the fire, and the shelter you sleep in. */
+export const camp = { start: { x: 14, z: -160 }, fire: { x: 17, z: -154.5 }, shelter: { x: 19.4, z: -151.2 } } as const;
+/** How trodden down the ground is, from 0 to 1. */
+export const campAt = (x: number, z: number): number =>
+  1 - smoothstep(tuning.camp.radius, tuning.camp.radius + 3.5, distance({ x, z }, camp.fire));
 
 /** Clumps of trees near the edge, where a frightened deer hides. */
 export const thickets: readonly Point[] = [
@@ -97,6 +103,8 @@ export function grassAt(x: number, z: number): number {
   if (dug > 0) height = mix(height, Math.min(height, tuning.meadow.dugGrass), dug);
   const needles = needlesAt(x, z);
   if (needles > 0) height = mix(height, Math.min(height, tuning.meadow.needleGrass), needles);
+  const trodden = campAt(x, z);
+  if (trodden > 0) height = mix(height, Math.min(height, tuning.camp.grass), trodden);
   return height * smoothstep(2.2, 3.6, creek);
 }
 
@@ -166,6 +174,8 @@ function makeBlockers(): Blocker[] {
       found.push({ x: t.x + Math.sin(a) * r, z: t.z + Math.cos(a) * r, radius: 0.35, height: 8 + random() * 5, kind: 'tree' });
     }
   }
+  // Last, so everything above stays where it is.
+  found.push({ ...camp.shelter, radius: 1.35, height: 1.7, kind: 'camp' }, { ...camp.fire, radius: 0.55, height: 0.3, kind: 'camp' });
   return found;
 }
 

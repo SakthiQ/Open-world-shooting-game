@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { distance } from '../src/rules/maths';
-import { spots } from '../src/rules/meadow';
+import { bearSpots, camp, dens, oldPines, spots, warrens } from '../src/rules/meadow';
 import { load, save, type Saved } from '../src/rules/save';
 import { idle, World } from '../src/rules/world';
 import { tuning } from '../src/settings/tuning';
@@ -141,5 +141,48 @@ describe('saving', () => {
     const size = JSON.stringify(save(world)).length;
     // A browser gives a page about 5,000,000 letters.
     expect(size).toBeLessThan(1_000_000);
+  });
+});
+
+describe('camp', () => {
+  const beside = { x: camp.shelter.x - 1.8, z: camp.shelter.z - 1.4 };
+  const holdE = { ...idle, use: true };
+
+  test('holding the key beside the shelter sleeps and sells, but nowhere else', () => {
+    const world = new World(4, 'hunt');
+    world.pack.add(9);
+    play(world, tuning.camp.sleepSeconds + 0.3, still, holdE);
+    expect(world.clock.day).toBe(1);
+    Object.assign(world.hunter, beside);
+    expect(world.canSleep).toBe(true);
+    let slept = 0;
+    for (let t = 0; t < tuning.camp.sleepSeconds + 0.3; t += step) { world.tick(step, still, holdE); slept += world.happenings.filter((h) => h.what === 'slept').length; }
+    expect([slept, world.clock.day, world.pack.money, world.sold]).toEqual([1, 2, 9, { pelts: 1, worth: 9 }]);
+  });
+
+  test('letting go too soon does nothing', () => {
+    const world = new World(4, 'hunt');
+    Object.assign(world.hunter, beside);
+    play(world, tuning.camp.sleepSeconds * 0.7, still, holdE);
+    play(world, 1);
+    expect([world.clock.day, world.settling]).toEqual([1, 0]);
+  });
+
+  test('nobody sleeps with an angry bear close by, or in the stalk test', () => {
+    const world = new World(4, 'hunt');
+    Object.assign(world.hunter, beside);
+    Object.assign(bear(world), { x: beside.x + 20, z: beside.z, mood: 'defending' });
+    expect(world.canSleep).toBe(false);
+    const stalk = new World(4, 'stalk');
+    Object.assign(stalk.hunter, beside);
+    expect(stalk.canSleep).toBe(false);
+  });
+
+  test('is clear of every animal\'s places, and you start outside the shelter', () => {
+    for (const p of [...spots, ...Object.values(bearSpots).flat(), ...warrens.flatMap((w) => [w.lawn, w.patch, w.form]), ...dens.flatMap((d) => [d.bed, d.evening, d.morning]), ...oldPines]) {
+      expect(distance(p, camp.fire)).toBeGreaterThan(25);
+    }
+    const { hunter } = new World(4, 'hunt');
+    expect(distance(hunter, camp.shelter)).toBeGreaterThan(tuning.camp.sleepWithin + 2);
   });
 });

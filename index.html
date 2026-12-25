@@ -51,6 +51,7 @@
       </div>
       <div id="kit" class="hud-kit" hidden>
         <p id="arrows"></p>
+        <p id="pelts" class="quiet" hidden></p>
         <p id="focusName" class="quiet">Tracking Focus</p>
         <div class="focus-bar"><i id="focusBar"></i></div>
       </div>
@@ -71,7 +72,13 @@
         </div>
       </fieldset>
 
+      <p id="note" class="notice" hidden></p>
       <button id="play" class="primary" type="button"></button>
+      <button id="fresh" class="plain" type="button" hidden>New game</button>
+      <div id="sure" class="sure" role="group" aria-labelledby="sureText" hidden>
+        <p id="sureText">Start over? This erases your money, your pelts and everything the animals remember.</p>
+        <div><button id="freshNo" class="secondary" type="button">Keep this hunt</button><button id="freshYes" class="secondary warn" type="button">Erase and start over</button></div>
+      </div>
 
       <dl class="keys">
         <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
@@ -81,7 +88,7 @@
         <div data-hunt><dt><kbd>F</kbd></dt><dd>Hold to track</dd></div>
         <div data-hunt><dt>Left mouse or <kbd>Space</kbd></dt><dd>Hold to draw, let go to shoot</dd></div>
         <div data-hunt><dt><kbd>X</kbd></dt><dd>Lower the bow</dd></div>
-        <div data-hunt><dt><kbd>E</kbd></dt><dd>Pick up, or hold to take the pelt</dd></div>
+        <div data-hunt><dt><kbd>E</kbd></dt><dd>Pick up, or hold to take a pelt or sleep</dd></div>
         <div data-hunt><dt><kbd>B</kbd></dt><dd>Stand still and hold to bandage</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
       </dl>
@@ -130,20 +137,17 @@
         <tfoot><tr><th scope="row">This pelt</th><td id="pays"></td></tr></tfoot>
       </table>
       <p id="earned" class="advice"></p>
-      <div class="ways-on">
-        <button id="keep" class="primary" type="button">Keep hunting</button>
-        <button id="again" class="secondary" type="button">Sleep until dawn</button>
-      </div>
+      <button id="keep" class="primary" type="button">Keep hunting</button>
     </dialog>
 
     <dialog id="morning" class="menu result" aria-labelledby="morningTitle" tabindex="-1">
-      <h2 id="morningTitle">You wake the next morning</h2>
-      <p class="goal">The bear was too strong. You got away, and slept until dawn.</p>
+      <h2 id="morningTitle"></h2>
+      <p id="morningStory" class="goal"></p>
       <table class="worth">
-        <tbody><tr><th scope="row">Pelts lost</th><td id="lostPelts"></td></tr></tbody>
+        <tbody><tr><th id="peltsWere" scope="row"></th><td id="lostPelts"></td></tr></tbody>
         <tfoot><tr><th scope="row">Money saved</th><td id="savedMoney"></td></tr></tfoot>
       </table>
-      <p class="advice">You still have your bow, and you have rested. Next time, do not run from a bear. Stand still, or back away slowly.</p>
+      <p id="morningAdvice" class="advice"></p>
       <button id="rise" class="primary" type="button">Go back out</button>
     </dialog>
 

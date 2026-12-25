@@ -15,7 +15,7 @@ export function keep(world: World, { yaw, pitch }: Kept['look']): boolean {
 }
 
 /** The hunt from last time, if there is one that still works. */
-export function lastTime(): { world: World; look: Kept['look'] } | undefined {
+export function lastTime(): { world: World; look: Kept['look'] } | 'damaged' | undefined {
   let text: string | null = null;
   try {
     text = localStorage.getItem(key);
@@ -25,6 +25,6 @@ export function lastTime(): { world: World; look: Kept['look'] } | undefined {
   } catch {
     // Put aside rather than thrown away, in case it can be rescued.
     try { if (text) { localStorage.setItem(`${key}-damaged`, text); localStorage.removeItem(key); } } catch { /* Nothing more to do. */ }
-    return undefined;
+    return text ? 'damaged' : undefined;
   }
 }

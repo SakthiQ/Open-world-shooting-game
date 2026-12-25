@@ -16,14 +16,11 @@ export const dollars = (n: number): string => `$${n.toFixed(2)}`;
 
 /** The card at the end of a hunt. It explains the stars, so the next hunt can go better. */
 export class Result {
-  /** Starts a new morning. */
-  onAgain: () => void = () => {};
   /** Goes back to the same day. */
   onKeep: () => void = () => {};
   private readonly dialog = find<HTMLDialogElement>('#result');
 
   constructor() {
-    find('#again').addEventListener('click', () => { this.dialog.close(); this.onAgain(); });
     find('#keep').addEventListener('click', () => { this.dialog.close(); this.onKeep(); });
     // Escape carries on, which loses nothing.
     this.dialog.addEventListener('cancel', (e) => { e.preventDefault(); this.dialog.close(); this.onKeep(); });
@@ -58,7 +55,7 @@ export class Result {
     }));
     find('#pays').textContent = dollars(h.pays);
     const took = h.minutes < 1 ? 'less than a minute' : h.minutes < 1.5 ? 'about a minute' : `about ${Math.round(h.minutes)} minutes`;
-    find('#earned').textContent = `Found ${took} after the shot. ${pack.carried.length === 1 ? 'You are carrying this pelt.' : `You are carrying ${pack.carried.length} pelts, worth ${dollars(pack.carriedWorth)}.`} Sleep to sell ${pack.carried.length === 1 ? 'it' : 'them'}.${pack.money ? ` You have ${dollars(pack.money)} saved.` : ''}`;
+    find('#earned').textContent = `Found ${took} after the shot. ${pack.carried.length === 1 ? 'You are carrying this pelt.' : `You are carrying ${pack.carried.length} pelts, worth ${dollars(pack.carriedWorth)}.`} Sleep at camp to sell ${pack.carried.length === 1 ? 'it' : 'them'}.${pack.money ? ` You have ${dollars(pack.money)} saved.` : ''}`;
     this.dialog.showModal();
     this.dialog.focus();
   }
