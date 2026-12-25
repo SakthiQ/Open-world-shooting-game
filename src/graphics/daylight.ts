@@ -50,7 +50,8 @@ export class Daylight {
   readonly moon = moon;
   private readonly other = new Color();
 
-  update(hour: number): void {
+  /** Shade is 1 under thick trees. */
+  update(hour: number, shade = 0): void {
     const next = Math.max(1, looks.findIndex((l) => l.hour > hour));
     const a = looks[next - 1]!;
     const b = looks[next]!;
@@ -60,13 +61,16 @@ export class Daylight {
     }
     this.strength = mix(a.strength, b.strength, t);
     this.fill = mix(a.fill, b.fill, t);
-    this.fog = mix(a.fog, b.fog, t);
+    this.fog = mix(a.fog, b.fog, t) * (1 + shade * 1.5);
 
     const { nightEnds, nightStarts } = tuning.clock;
     const along = (hour - nightEnds + 0.4) / (nightStarts - nightEnds + 0.4);
     const arc = along * Math.PI;
     this.sun.set(Math.cos(arc), Math.sin(arc) * 0.85, -0.45).normalize();
     this.darkness = 1 - smoothstep(4.6, 5.6, hour) * (1 - smoothstep(19.9, 20.9, hour));
+    // Trees shade the day, but moonlight is dim enough already.
+    this.strength *= 1 - shade * 0.3 * (1 - this.darkness);
+    this.fill *= 1 + shade * (this.darkness * 0.25 - 0.12);
     // The sun hands over to the moon while both are faint.
     if (hour > 4.9 && hour < 20.4) this.from.copy(this.sun).setY(Math.max(0.09, this.sun.y)).normalize();
     else this.from.copy(moon);

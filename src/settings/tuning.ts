@@ -46,7 +46,7 @@ export const tuning = {
     /** How far north the first trees stand. */
     begins: 184,
     pines: 620,
-    firs: 260,
+    firs: 470,
     logs: 26,
     rocks: 12,
     /** Nothing sees through more than this many metres of trees. */

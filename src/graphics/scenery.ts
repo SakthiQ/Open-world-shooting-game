@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { randomFrom } from '../rules/maths';
-import { bearSpots, blockers, groundAt, oldPines } from '../rules/meadow';
+import { bearSpots, blockers, groundAt, isInside, oldPines } from '../rules/meadow';
 
 export function paint(geometry: BufferGeometry, colour: string): BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -96,7 +96,9 @@ export function makeScenery(): Group {
   while (trees.length < cast + 620) {
     const a = random() * Math.PI * 2;
     const r = 200 + random() ** 0.8 * 95;
-    trees.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, height: 9 + random() * 9 });
+    const p = { x: Math.sin(a) * r, z: Math.cos(a) * r, height: 9 + random() * 9 };
+    // To the north, the real forest stands instead.
+    if (!isInside(p, -4)) trees.push(p);
   }
   const shape = pine();
   const plant = (list: typeof trees): InstancedMesh => {

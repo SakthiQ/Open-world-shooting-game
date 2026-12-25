@@ -1,6 +1,6 @@
 import { tuning } from '../settings/tuning';
 import { distance } from '../rules/maths';
-import { camp, spots } from '../rules/meadow';
+import { camp } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
 import { Bear } from '../rules/bear';
 import { Roamer } from '../rules/roamer';
@@ -38,7 +38,7 @@ export class TestPanel {
       </dl>
       <div data-memory>
       <h3>Scares remembered</h3>
-      <ul>${spots.map((s) => `<li><span>${s.name}</span><span data-id="${s.name}"></span></li>`).join('')}</ul>
+      <ul></ul>
       <p class="quiet" data-id="elsewhere"></p>
       </div>
       <p class="quiet" data-forgets>It does not remember you.</p>
@@ -50,12 +50,14 @@ export class TestPanel {
         <button type="button" data-do="near">Stand 20 m away</button>
         <button type="button" data-do="calm">Calm it down</button>
         <button type="button" data-do="camp">Go to camp</button>
+        <button type="button" data-do="forest">Go to the forest</button>
       </div>`;
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-id]')) this.parts[el.dataset.id!] = el;
     this.fill = this.root.querySelector<HTMLElement>('.meter i')!;
     this.root.addEventListener('click', (e) => {
       const kind = (e.target as HTMLElement).closest<HTMLElement>('[data-kind]')?.dataset.kind;
-      if (kind) this.kind = kind as Kind;
+      // Choosing again looks for the nearest one afresh.
+      if (kind) { this.kind = kind as Kind; this.watched = undefined; }
       const action = (e.target as HTMLElement).closest<HTMLElement>('[data-do]')?.dataset.do;
       if (action) this.act(action);
       this.wait = 0;
@@ -92,6 +94,8 @@ export class TestPanel {
     if (action === 'scare') animal.memory?.scare(animal, 'sight');
     if (action === 'forget' && animal.memory) animal.memory.places = [];
     if (action === 'calm') { animal.awareness = 0; animal.hideLeft = 0; }
+    if (action === 'forest' || action === 'camp') this.watched = undefined;
+    if (action === 'forest') Object.assign(world.hunter, { x: -8, z: 200 });
     if (action === 'camp') Object.assign(world.hunter, camp.start);
     if (action === 'near') {
       const side = animal.heading + Math.PI / 2;
@@ -124,8 +128,13 @@ export class TestPanel {
     set('scent', `+${animal.feels.scent.toFixed(0)} a breath`);
     set('body', animal.hits.length ? `${animal.life}, ${animal.hits.join(', ')}` : animal.life);
     set('wind', `${wind.speed.toFixed(1)} m/s`);
-    for (const s of spots) set(s.name, String(animal.memory?.scaresAt(s) ?? 0));
-    const others = (animal.memory?.places ?? []).filter((p) => spots.every((s) => distance(s, p) > tuning.memory.placeRadius)).length;
+    const places = animal instanceof Roamer ? animal.places : [];
+    this.root.querySelector('ul')!.replaceChildren(...places.map((s) => {
+      const line = document.createElement('li');
+      for (const text of [s.name, String(animal.memory?.scaresAt(s) ?? 0)]) line.append(Object.assign(document.createElement('span'), { textContent: text }));
+      return line;
+    }));
+    const others = (animal.memory?.places ?? []).filter((p) => places.every((s) => distance(s, p) > tuning.memory.placeRadius)).length;
     set('elsewhere', others ? `And ${others} away from its usual places` : '');
     for (const b of this.root.querySelectorAll('[data-kind]')) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.kind === this.kind));
     for (const part of this.root.querySelectorAll<HTMLElement>('[data-memory]')) part.hidden = !animal.memory;

@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { tuning } from '../settings/tuning';
 import { qualities, type Quality } from '../settings/quality';
+import { gladeAt, underTrees } from '../rules/forest';
 import { groundAt } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
@@ -11,7 +12,7 @@ import { Arrows } from './arrows';
 import { Camp } from './camp';
 import { Daylight } from './daylight';
 import { Grass } from './grass';
-import { makeCreek, makeGround, makeMaps } from './ground';
+import { makeBrook, makeCreek, makeGround, makeMaps } from './ground';
 import { Hands } from './hands';
 import { Herd } from './herd';
 import { Markers } from './markers';
@@ -20,6 +21,7 @@ import type { Models } from './models';
 import { Pollen } from './pollen';
 import { makeScenery } from './scenery';
 import { Sky } from './sky';
+import { Woods } from './woods';
 
 export interface Gaze { yaw: number; pitch: number; closer: boolean }
 
@@ -41,6 +43,9 @@ export class View {
   private readonly hands: Hands;
   private readonly arrows: Arrows;
   private readonly camp: Camp;
+  private readonly woods = new Woods();
+  private shade = 0;
+  private low = false;
   private readonly sky: Sky;
   private readonly grass: Grass;
   private readonly pollen: Pollen;
@@ -74,7 +79,7 @@ export class View {
     shadow.normalBias = 0.08;
 
     this.scene.add(
-      this.sky.mesh, makeGround(this.grass.material.uniforms.reach as { value: number }), makeCreek(), makeScenery(), this.grass.group,
+      this.sky.mesh, makeGround(this.grass.material.uniforms.reach as { value: number }), makeCreek(), makeBrook(), makeScenery(), this.woods.group, this.grass.group,
       this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camp.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
     );
     this.setQuality(quality);
@@ -83,6 +88,7 @@ export class View {
 
   setQuality(quality: Quality): void {
     const detail = qualities[quality];
+    this.low = quality === 'low';
     this.grass.setDetail(detail.grass);
     this.sharpness = detail.sharpness;
     this.renderer.shadowMap.enabled = detail.shadows;
@@ -100,7 +106,10 @@ export class View {
 
   render(seconds: number, world: World, gaze: Gaze): void {
     const { hunter, clock, wind } = world;
-    this.daylight.update(clock.hour);
+    const under = underTrees(hunter.x, hunter.z) * (1 - gladeAt(hunter.x, hunter.z));
+    this.shade += (under - this.shade) * (1 - Math.exp(-seconds * 1.2));
+    this.daylight.update(clock.hour, this.shade);
+    this.woods.update(hunter, this.low);
     const light = this.daylight;
 
     const eye = hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye;

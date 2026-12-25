@@ -3,6 +3,7 @@ import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
 import type { Cause } from '../rules/memory';
 import { directionTo, distance } from '../rules/maths';
+import { underTrees } from '../rules/forest';
 import { camp } from '../rules/meadow';
 import { dollars } from './result';
 import { compassPoint, read, type Sign } from '../rules/signs';
@@ -55,6 +56,8 @@ export class Hud {
   /** What each bear was doing a moment ago. */
   private stands = new Map<Bear, Stand>();
   private toastLeft = 0;
+  /** Said once each hunt. */
+  private warnedOfBrush = false;
   private wait = 0;
   /** What the hunter has worked out so far, which decides the next hint. */
   private found = { track: false, blood: false };
@@ -102,6 +105,7 @@ export class Hud {
     for (const { what, to } of world.happenings) {
       if (what === 'warned' && to && distance(hunter, to) < 100) this.toast(`The ${to.species.short.toLowerCase()} is warning the others`);
       if (what === 'sprayed') { this.haze = 1; this.toast('It sprayed you. Animals will smell you from much farther away.'); }
+      if (what === 'cracked' && !this.warnedOfBrush) { this.warnedOfBrush = true; this.toast('A branch cracked. Crouch over dry brush, or keep to the trails.'); }
       if (what === 'sprayMissed') this.toast('It sprayed, but you were out of reach');
     }
 
@@ -156,9 +160,11 @@ export class Hud {
       const left = Math.ceil(hunter.sprayed);
       set(this.parts.stinkFor, `Smelled from ${Math.round(scentReach(wind) * hunter.stink / 5) * 5} m, ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`);
     }
+    const brush = hunter.onBrush ? ' on dry brush' : '';
+    const cover = underTrees(hunter.x, hunter.z) > 0.5 ? 'ferns' : 'grass';
     const hidden = hunter.crouched && hunter.inTallGrass;
-    set(this.parts.posture, hidden ? (hunter.moving ? 'Creeping in tall grass' : 'Hidden in tall grass')
-      : hunter.crouched ? 'Crouched in the open' : hunter.running ? 'Running' : 'Standing');
+    set(this.parts.posture, hidden ? (hunter.moving ? `Creeping in tall ${cover}` : `Hidden in tall ${cover}`)
+      : hunter.crouched ? (hunter.onBrush ? 'Creeping over dry brush' : 'Crouched in the open') : hunter.running ? `Running${brush}` : hunter.moving && hunter.onBrush ? 'Walking on dry brush' : 'Standing');
     set(this.parts.noise, hunter.noise > 0 ? `Heard from ${hunter.noise} m` : 'Silent');
 
     this.parts.range.hidden = !inSight;
@@ -205,7 +211,7 @@ export class Hud {
     set(this.parts.promptText, wrapping ? 'Keep still' : beside ? 'Hold to take the pelt' : arrow ? 'Pick up the arrow' : pack.carried.length ? 'Hold to sleep and sell your pelts' : 'Hold to sleep until dawn');
 
     set(this.parts.next, beside ? '' : !world.quarry && pack.carried.length ? 'Take your pelts back to camp and sleep to sell them, or keep hunting.' : !world.quarry
-      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, short grass, old bare pines, dug-up earth and berry bushes. Hold F to search for tracks.'
+      ? this.found.track ? 'Follow the freshest tracks. Crisp edges are newest.' : 'Try the creek, short grass, old bare pines, dug-up earth, berry bushes and the forest to the north. Hold F to search for tracks.'
       : this.found.blood ? 'Read the blood, then decide: follow now, or wait.' : 'You hit it. Go to where it stood and look for blood.');
   }
 

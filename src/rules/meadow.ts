@@ -3,7 +3,7 @@ import {
   brushAt, brookAt, forestBearSpots, forestBlockers, forestDiggings, forestGrassAt, forestOldPines, forestSpots, forestThickets, forestWarrens,
   gladeAt, skunkRock, toBrook, underTrees,
 } from './forest';
-import { directionTo, distance, mix, noise, randomFrom, smoothstep, type Point } from './maths';
+import { covered, directionTo, distance, mix, noise, randomFrom, smoothstep, type Point } from './maths';
 
 export type Need = 'food' | 'water' | 'bed';
 
@@ -81,7 +81,7 @@ export const bearSpots: Record<'old' | 'mother' | 'forest', readonly Spot[]> = {
 /** How much the rabbits have nibbled the grass here, from 0 to 1. */
 export const lawnAt = (x: number, z: number): number => {
   const { lawnRadius } = tuning.meadow;
-  return Math.max(...(isNorth(z) ? forestLawns : meadowLawns).map((l) => 1 - smoothstep(lawnRadius, lawnRadius + 4, distance({ x, z }, l))));
+  return covered(isNorth(z) ? forestLawns : meadowLawns, x, z, lawnRadius, lawnRadius + 4);
 };
 
 const toCreek = (x: number, z: number): number => Math.abs(z - creekAt(x)) / Math.hypot(1, Math.cos(x / 60) / 3);
@@ -184,7 +184,7 @@ const diggings = dens.slice(0, -1).flatMap((d) => [d.evening, d.morning]);
 /** How torn up the ground is, from 0 to 1. */
 export function dugAt(x: number, z: number): number {
   const { dugRadius } = tuning.meadow;
-  return Math.max(...(isNorth(z) ? forestDiggings : diggings).map((p) => 1 - smoothstep(dugRadius - 1.5, dugRadius + 1.5, distance({ x, z }, p))));
+  return covered(isNorth(z) ? forestDiggings : diggings, x, z, dugRadius - 1.5, dugRadius + 1.5);
 }
 
 /** Picked from the lone trees, to be well apart and clear of where the deer feeds. */
@@ -193,7 +193,7 @@ export const oldPines: readonly Tree[] = [...meadowPines, ...forestOldPines];
 /** How thickly fallen needles cover the ground, from 0 to 1. */
 export function needlesAt(x: number, z: number): number {
   const { needleRadius } = tuning.meadow;
-  return Math.max(...(isNorth(z) ? forestOldPines : meadowPines).map((t) => 1 - smoothstep(needleRadius - 1, needleRadius + 2, distance({ x, z }, t))));
+  return covered(isNorth(z) ? forestOldPines : meadowPines, x, z, needleRadius - 1, needleRadius + 2);
 }
 
 function makeBlockers(): Blocker[] {

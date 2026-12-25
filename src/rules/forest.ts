@@ -56,6 +56,8 @@ const legs = trails.flatMap((t) => t.slice(1).map((to, i) => ({ from: t[i]!, to 
 export function toTrail(x: number, z: number): number {
   let near = Infinity;
   for (const { from, to } of legs) {
+    // Too far off for this leg to be the nearest.
+    if (Math.min(from.x, to.x) - x > near || x - Math.max(from.x, to.x) > near || Math.min(from.z, to.z) - z > near || z - Math.max(from.z, to.z) > near) continue;
     const dx = to.x - from.x;
     const dz = to.z - from.z;
     const along = clamp(((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz), 0, 1);
@@ -72,8 +74,14 @@ const openings: readonly (Point & { radius: number })[] = [
   ...forestWarrens.map((w) => ({ ...w.form, radius: 3 })),
 ];
 /** How open the forest is here, from 0 among the trees to 1 in a glade. */
-export const gladeAt = (x: number, z: number): number =>
-  Math.max(...openings.map((o) => 1 - smoothstep(o.radius, o.radius + 4, distance({ x, z }, o))));
+export function gladeAt(x: number, z: number): number {
+  let most = 0;
+  for (const o of openings) {
+    if (Math.abs(o.x - x) >= o.radius + 4 || Math.abs(o.z - z) >= o.radius + 4) continue;
+    most = Math.max(most, 1 - smoothstep(o.radius, o.radius + 4, Math.hypot(x - o.x, z - o.z)));
+  }
+  return most;
+}
 
 /** Places that are always tall enough to hide in. */
 const beds: readonly (Point & { radius: number })[] = [
@@ -88,10 +96,12 @@ export function forestGrassAt(x: number, z: number): number {
   const glade = gladeAt(x, z);
   let tall = smoothstep(0.55, 0.62, patches + 0.16 * glade * (1 - glade) * 4);
   // The feeding places stay short, so there is something to see from their edge.
-  for (const s of forestSpots) if (s.need === 'food') tall *= smoothstep(8, 12, distance({ x, z }, s));
-  for (const b of beds) tall = Math.max(tall, 1 - smoothstep(b.radius, b.radius + 4, distance({ x, z }, b)));
+  for (const s of forestSpots) if (s.need === 'food' && Math.abs(s.x - x) < 12) tall *= smoothstep(8, 12, distance({ x, z }, s));
+  for (const b of beds) if (Math.abs(b.x - x) < b.radius + 4) tall = Math.max(tall, 1 - smoothstep(b.radius, b.radius + 4, distance({ x, z }, b)));
   tall *= smoothstep(1.1, 2.4, toTrail(x, z)) * smoothstep(2, 4.5, toBrook(x, z));
-  return (mix(0.1, 0.3, glade) + 0.06 * noise(x / 3, z / 3) + tall * (0.66 + 0.16 * noise(x / 5 + 9, z / 5))) * smoothstep(1.1, 2, toBrook(x, z));
+  // Trails are worn nearly bare.
+  const worn = smoothstep(0.7, 1.6, toTrail(x, z));
+  return (mix(0.1, 0.3, glade) * worn + 0.06 * noise(x / 3, z / 3) * worn + tall * (0.66 + 0.16 * noise(x / 5 + 9, z / 5))) * smoothstep(1.1, 2, toBrook(x, z));
 }
 
 /** Dry brush and dead branches that crackle underfoot, from 0 to 1. */
