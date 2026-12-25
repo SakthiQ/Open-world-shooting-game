@@ -10,6 +10,8 @@ const voices: Record<Kind, { carries: number; snort: [number, number, number][];
   rabbit: { carries: 45, snort: [[0.3, 3400, 0.16], [0.14, 5200, 0.07]], stamp: [[0.5, 150, 0.09]], falls: 0.25 },
   squirrel: { carries: 75, snort: [[0.3, 2900, 0.06]], stamp: [[0.25, 2500, 0.05]], falls: 0.18, scold: [[0.5, 2600, 0.05], [0.5, 2700, 0.05], [0.45, 2500, 0.05], [0.4, 2900, 0.05], [0.35, 3300, 0.24]] },
   skunk: { carries: 40, snort: [[0.3, 1300, 0.2]], stamp: [[0.4, 210, 0.07], [0.12, 1800, 0.05]], falls: 0.4, spray: [[0.7, 3800, 0.55], [0.4, 6200, 0.4]] },
+  // A deep huff, and paws slapping the ground.
+  bear: { carries: 150, snort: [[0.8, 420, 0.4], [0.4, 900, 0.3]], stamp: [[0.8, 80, 0.2], [0.3, 500, 0.1]], falls: 1.2 },
 };
 
 /** Simple made-up sounds: wind, your footsteps, and the animals' warnings. No sound files yet. */

@@ -1,4 +1,5 @@
 import { tuning } from '../settings/tuning';
+import { Health } from './health';
 import { isTallGrass, keepClear } from './meadow';
 import type { Presence } from './senses';
 
@@ -19,6 +20,7 @@ export class Hunter implements Presence {
   inTallGrass = false;
   noise: number = noise.still;
   speed = 0;
+  readonly health = new Health();
   /** Seconds until the skunk spray has worn off. */
   sprayed = 0;
   private vx = 0;

@@ -38,6 +38,15 @@ export const tuning = {
     noise: { still: 0, crouch: 8, walk: 25, run: 80 },
   },
 
+  /** Your health. A night's sleep restores all of it. */
+  health: {
+    full: 100,
+    /** What one bandage restores, how many you set out with, and how long you must stand still to put one on. */
+    bandage: 30,
+    bandages: 3,
+    bandageSeconds: 3,
+  },
+
   senses: {
     fadePerSecond: 2,
     sight: {
@@ -249,6 +258,78 @@ export const tuning = {
   /** Being sprayed does no harm, but animals smell you from this many times as far, fading back to normal. */
   spray: { scent: 3, seconds: 240 },
 
+  bear: {
+    /** A fine nose and good ears, but poor eyes. */
+    notices: { sight: 0.7, sound: 1, scent: 1.3 },
+    frail: { run: 1, time: 1.3, survives: 0.8 },
+    tellWithin: 120,
+    eye: 0.85,
+    girth: 0.55,
+    middle: 0.65,
+    top: 0.95,
+    peltBase: 10,
+    sizes: [1, 1.3],
+    motherSizes: [0.86, 0.98],
+    cubSize: 0.42,
+    tracks: {
+      stride: 0.62,
+      shuffle: 3.2,
+      bound: 2.2,
+      length: 0.24,
+      apart: 0.16,
+      droppingHours: 3,
+      droppingBehind: 0.7,
+      droppingSize: 0.34,
+    },
+    walkSpeed: 1.2,
+    grazeSpeed: 0.45,
+    fleeSpeed: 10,
+    curiousAt: 30,
+    alarmedAt: 60,
+    fleeAt: 85,
+    hideHours: 1.5,
+    afterHiding: 40,
+    checkDistance: 42,
+    checkSeconds: 9,
+
+    /** It stands and fights if you are this close when it notices you, or while it is hiding. */
+    corneredWithin: 11,
+    /** The same when it is wounded, and when you are near its cub. */
+    woundedWithin: 22,
+    youngWithin: 28,
+    /** Fresh from a wound it runs first, unless you are this close. */
+    hitWithin: 12,
+
+    /** First it stands up and huffs, for at least this long. */
+    warnSeconds: 3,
+    /** Then it rushes at you and stops this far short. */
+    bluffSpeed: 8,
+    bluffStops: 4,
+    /** It watches what you do next. Its temper starts here, ends the bluff at 0 and becomes a real charge at 100. */
+    temper: { cornered: 40, young: 55, wounded: 60 },
+    coolsPerSecond: 13,
+    /** Running from it, or walking at it, makes its temper rise. */
+    runningAngers: 75,
+    comingAngers: 45,
+    comingFasterThan: 0.4,
+    /** A real charge, ending in a lunge straight ahead. A dash to the side can still dodge it. */
+    chargeSpeed: 9.5,
+    lungeSpeed: 5,
+    swipeReach: 2.2,
+    swipeSeconds: 0.55,
+    swipeEvery: 1.5,
+    swipeDamage: 35,
+    /** How many swipes before it leaves, and how long it will chase. */
+    swipes: { cornered: 1, young: 2, wounded: 2 },
+    chaseSeconds: 9,
+    givesUpBeyond: 32,
+    /** After it leaves, it only fights again this soon if you are right beside it. */
+    truceSeconds: 40,
+    truceWithin: 5,
+    /** Metres of strength a dying bear loses each second it stands and fights. */
+    fightingCosts: 4,
+  },
+
   hurt: {
     /** How far it runs before it falls, in metres. */
     heartRun: [18, 48],
@@ -280,6 +361,8 @@ export const tuning = {
   focus: { reach: 10, movingSeconds: 10, stillSeconds: 40, refillSeconds: 20 },
 
   bow: {
+    /** How strong it is, against an animal's size class. */
+    power: 2,
     speed: 55,
     drawSeconds: 1.15,
     /** Below this share of a full draw, letting go just lowers the bow. */

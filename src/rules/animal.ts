@@ -9,7 +9,7 @@ import type { Species } from './species';
 export type Mood = 'calm' | 'curious' | 'alarmed' | 'defending' | 'fleeing';
 /** Down means it cannot rise, but still needs a finishing shot. */
 export type Life = 'well' | 'hurt' | 'down' | 'dead';
-export type AnimalSound = 'snort' | 'stamp' | 'thump' | 'scold' | 'spray';
+export type AnimalSound = 'snort' | 'stamp' | 'thump' | 'scold' | 'spray' | 'swat' | 'roar' | 'swing' | 'swipe';
 
 export interface Surroundings { hour: number; night: boolean; wind: Air; hourSeconds: number }
 
@@ -35,6 +35,8 @@ export abstract class Animal {
   attention: Point = { x: 0, z: 0 };
   hideLeft = 0;
   life: Life = 'well';
+  /** Arrows pass it by. Only for the very young. */
+  readonly spared: boolean = false;
   /** Metres above the ground, for animals that climb. */
   up = 0;
   /** Which way its nose points while it holds on to a trunk. */
@@ -60,7 +62,7 @@ export abstract class Animal {
   private dieIn = Infinity;
   /** Metres until a heart or lung shot brings it down. */
   private fallsAfter = Infinity;
-  private runLeft = 0;
+  protected runLeft = 0;
   private sinceHurt = 0;
   private survives: boolean | undefined;
 
@@ -69,6 +71,9 @@ export abstract class Animal {
     /** Its own luck. Giving each animal its own keeps the others the same when one is added. */
     readonly random: () => number, readonly size = 1,
   ) { this.ways = species.ways; }
+
+  /** Animals that fight do it here. True while they are at it. */
+  protected defends(_seconds: number, _hunter: Presence): boolean { return false; }
 
   /** What it does while nothing worries it. */
   protected abstract beCalm(seconds: number, around: Surroundings): void;
@@ -81,6 +86,7 @@ export abstract class Animal {
     const gained = hunter ? this.sense(seconds, hunter, around) : 0;
     if (!hunter) this.feels.sight = this.feels.sound = this.feels.scent = 0;
 
+    if (hunter && this.defends(seconds, hunter)) return;
     if (this.life === 'hurt') { this.suffer(seconds, gained, hunter); return; }
     if (this.mood === 'fleeing') { this.flee(seconds, gained, hunter); return; }
     this.awareness = clamp(this.awareness + gained - senses.fadePerSecond * seconds, 0, 100);
@@ -94,8 +100,10 @@ export abstract class Animal {
 
   private sense(seconds: number, hunter: Presence, around: Surroundings): number {
     const { notices } = this.ways;
-    const view = canSee(this, this.ways.eye + this.up, hunter, hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye);
-    const sight = sightGain(this, this.facing, hunter, around.night, view, this.wary * notices.sight) * seconds;
+    // Following a line of sight is slow, so it only looks when there could be something to see.
+    const could = sightGain(this, this.facing, hunter, around.night, true, this.wary * notices.sight);
+    const view = could > 0 && canSee(this, this.ways.eye + this.up, hunter, hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye);
+    const sight = (view ? could : 0) * seconds;
     const sound = hearingGain(this, hunter, this.wary * notices.sound) * seconds;
     this.breathIn -= seconds;
     let scent = 0;
@@ -198,11 +206,19 @@ export abstract class Animal {
     this.mood = 'calm';
   }
 
-  /** Badly hurt: it runs, lies down, and runs again if it is pushed too soon. */
-  private suffer(seconds: number, gained: number, hunter: Point | undefined): void {
+  /** Its wounds take their toll. True if they kill it. */
+  protected weaken(seconds: number, moved = 0): boolean {
     this.sinceHurt += seconds;
     this.dieIn -= seconds;
-    if (this.dieIn <= 0 || this.fallsAfter <= 0) { this.die(); return; }
+    this.fallsAfter -= moved;
+    if (this.dieIn > 0 && this.fallsAfter > 0) return false;
+    this.die();
+    return true;
+  }
+
+  /** Badly hurt: it runs, lies down, and runs again if it is pushed too soon. */
+  private suffer(seconds: number, gained: number, hunter: Point | undefined): void {
+    if (this.weaken(seconds)) return;
 
     if (this.runLeft > 0) {
       if (!this.fleeTo || distance(this, this.fleeTo) < 3) this.runFrom(this.attention);
@@ -230,7 +246,7 @@ export abstract class Animal {
     }
   }
 
-  private startFleeing(hunter: Point | undefined): void {
+  protected startFleeing(hunter: Point | undefined): void {
     this.lastCause = (Object.keys(this.blame) as Cause[]).sort((a, b) => this.blame[b] - this.blame[a])[0]!;
     this.scared(this.lastCause);
     this.mood = 'fleeing';

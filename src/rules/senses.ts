@@ -8,6 +8,7 @@ export interface Presence extends Point {
   inTallGrass: boolean;
   /** How far away the hunter can be heard right now. */
   noise: number;
+  running?: boolean;
   /** How many times stronger than usual they smell. */
   stink?: number;
 }

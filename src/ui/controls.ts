@@ -76,7 +76,7 @@ export class Controls {
   /** Hands and eyes. The caller adds the bow's unsteadiness to where they look. */
   actions(yaw: number, pitch: number): Actions {
     const down = (...keys: string[]): boolean => this.active && keys.some((k) => this.held.has(k));
-    return { pull: down('Pull', 'Space'), lower: down('KeyX'), focus: down('KeyF'), use: down('KeyE'), yaw, pitch };
+    return { pull: down('Pull', 'Space'), lower: down('KeyX'), focus: down('KeyF'), use: down('KeyE'), bandage: down('KeyB'), yaw, pitch };
   }
 
   steps(): Steps {

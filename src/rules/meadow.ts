@@ -41,6 +41,23 @@ export const warrens: readonly Warren[] = [
   { lawn: { x: -110, z: 60 }, patch: { x: -110, z: 98 }, form: { x: -128, z: 44 } },
 ];
 const lawns = warrens.flatMap((w) => [w.lawn, w.patch]);
+/** Where bears go. The old bear has a second choice of everything, because it remembers. */
+export const bearSpots: Record<'old' | 'mother', readonly Spot[]> = {
+  old: [
+    spot('food', 'South berries', false, -90, -100),
+    spot('food', 'West berries', true, -140, 75),
+    spot('water', 'Lower creek', false, -90),
+    spot('water', 'Creek mouth', true, -170),
+    spot('bed', 'South-west thicket', false, -170, -60),
+    spot('bed', 'North-west thicket', true, -165, 70),
+  ],
+  mother: [
+    spot('food', 'East berries', false, 148, 42),
+    spot('water', 'Upper creek', false, 150),
+    spot('bed', 'North-east thicket', false, 170, 85),
+  ],
+};
+
 /** How much the rabbits have nibbled the grass here, from 0 to 1. */
 export const lawnAt = (x: number, z: number): number => {
   const { lawnRadius } = tuning.meadow;
@@ -173,14 +190,29 @@ export function canSee(a: Point, aEye: number, b: Point, bEye: number): boolean 
   return true;
 }
 
+/** The rocks and trees near each square of the meadow, so nobody has to check all of them. */
+const square = 8;
+const nearby = new Map<number, readonly Blocker[]>();
+function blockersNear(x: number, z: number): readonly Blocker[] {
+  const i = Math.floor(x / square);
+  const j = Math.floor(z / square);
+  const key = i * 4096 + j;
+  let found = nearby.get(key);
+  if (!found) {
+    // Far enough out to cover the widest animal, and being pushed aside.
+    const middle = { x: (i + 0.5) * square, z: (j + 0.5) * square };
+    found = blockers.filter((b) => Math.max(Math.abs(b.x - middle.x), Math.abs(b.z - middle.z)) < square / 2 + b.radius + 3);
+    nearby.set(key, found);
+  }
+  return found;
+}
+
 /** Moves a point out of anything solid, sliding around it rather than stopping. */
 export function keepClear(p: Point, body: number, towards: Point): void {
-  for (const o of blockers) {
+  for (const o of blockersNear(p.x, p.z)) {
     const gap = o.radius + body;
     const dx = p.x - o.x;
     const dz = p.z - o.z;
-    // Nearly everything is nowhere near, and this is much quicker than measuring.
-    if (dx >= gap || dx <= -gap || dz >= gap || dz <= -gap) continue;
     const d = Math.hypot(dx, dz);
     if (d >= gap) continue;
     const nx = d > 0.001 ? dx / d : 1;
