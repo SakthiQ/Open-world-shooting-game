@@ -249,6 +249,62 @@ There are eight tiers. The first four are hunted for food and trade. From Legend
 | 7. Ghost | Something that leaves no tracks or scent | The Pale Pack, wolves seen only in fog | Fog, midnight, a place where something died | Leads to secrets |
 | 8. Extinct | Believed gone from the wild | The Carrow elk, wild passenger pigeons, a mammoth in the high ice | Tom’s notebook, late story | Proof, and the ending |
 
+### How the rabbit behaves
+
+Four rabbits live in the meadow. Each has two lawns, where it nibbles the grass short, and a patch of tall grass where it rests from 9:30 to 15:30. It feeds in short hops, sits up when it notices something, thumps once and presses itself flat when alarmed, then bolts in zigzags to tall grass. It never remembers you.
+
+| Item | Rabbit | Deer |
+| --- | --- | --- |
+| Sees and smells you from | 40% of the usual distance | The usual distance |
+| Hopping or walking speed | 1.5 m/s | 1.3 m/s |
+| Fleeing speed | 11 m/s, swerving 48° either way | 14 m/s, straight |
+| Stays hidden | 0.7 game hours | 2.5 game hours |
+| Runs and lives after a wound | A quarter as far and as long | See Hits |
+| Survives a muscle hit | 3 times in 10 | 4 times in 5 |
+| Size | × 0.9 to 1.2 | × 0.9 to 1.2 |
+
+### How the squirrel behaves
+
+Five squirrels live in the meadow, each in its own old pine with a bare trunk and brown needles underneath. By day it forages under the tree in short hops, and goes up for a rest now and then. It sleeps in the tree at night, and never remembers you.
+
+Scared, it runs up the trunk, comes round to your side and scolds you. Every other kind of animal within 60 m hears it and looks up, but does not run. If you come within 6 m, or an arrow lands close by, it climbs out of sight. A hit on the trunk drops it to the ground, unless it survives a muscle hit.
+
+| Item | Squirrel |
+| --- | --- |
+| Sees you from, smells you from | 35% and 30% of the usual distance |
+| Running and climbing speed | 7 m/s and 3.4 m/s |
+| Scolds from | 2.7 m up, every 1.7 seconds for 25 seconds |
+| Comes down after | 0.4 game hours, or 12 seconds after it last noticed you if that is later |
+| Runs and lives after a wound | A fifth as far and as long as a deer |
+| Survives a muscle hit | 1 time in 4 |
+| Size | × 0.9 to 1.1 |
+
+### How the skunk behaves
+
+Three skunks live in the meadow. Each digs for grubs in two patches of torn-up earth, from 16:30 to 9:00, and sleeps the rest of the day beside a rock. Noticing you never makes it run, and it never remembers you.
+
+If you come too close it warns you, always in this order and never skipping a step:
+
+| Warning | When you are within | Lasts at least |
+| --- | --- | --- |
+| Stamps its front feet | 8 m | 2.5 seconds |
+| Turns its back and lifts its tail | 6 m | 2.5 seconds |
+| Takes aim, then sprays | 4.5 m | 0.9 seconds |
+
+Backing away even at a crouch is always quick enough. It settles down once you have been 1 m beyond the distance for 2 seconds, and cannot spray again for 90 seconds.
+
+Spray does no damage. Animals smell you from three times as far, fading back to normal over 4 real minutes, or 2 game hours. The screen shows the distance and the time left.
+
+| Item | Skunk |
+| --- | --- |
+| Sees and smells you from | 30% of the usual distance |
+| Walking and fleeing speed | 0.9 m/s and 2.6 m/s |
+| Runs and lives after a wound | A quarter as far and as long as a deer |
+| Survives a muscle hit | 35 times in 100 |
+| Size | × 0.9 to 1.2 |
+
+After taking a pelt you can keep hunting the same day, or sleep until dawn.
+
 ### Species values
 
 Size class decides which weapon suits an animal. Base value feeds the pelt price. Remembered animals are the ones that store memories of you.

@@ -8,11 +8,20 @@ export const tuning = {
     size: 400,
     /** Grass at least this tall hides a crouched hunter. */
     tallGrass: 0.7,
+    /** Rabbits keep the grass this short where they feed, out to this many metres. */
+    lawnGrass: 0.14,
+    lawnRadius: 5,
+    /** Dropped needles keep the grass down under a squirrel's pine, out to this many metres. */
+    needleRadius: 6,
+    needleGrass: 0.1,
+    /** Where skunks dig for grubs, the ground is torn up out to this many metres. */
+    dugRadius: 4.5,
+    dugGrass: 0.08,
   },
 
   clock: {
-    /** Stage 1 runs fast. The normal day is 48 minutes, or 2880 seconds. */
-    daySeconds: 480,
+    /** The stalk test runs fast, so habits change within one session. */
+    daySeconds: { hunt: 2880, stalk: 480 },
     startHour: 5.5,
     nightStarts: 20,
     nightEnds: 5.5,
@@ -56,7 +65,36 @@ export const tuning = {
     },
   },
 
+  // Each kind of animal has its own block, with the same names inside.
   deer: {
+    /** How far each sense reaches, compared with the usual distances. */
+    notices: { sight: 1, sound: 1, scent: 1 },
+    /** After a wound: how far and how long it lasts compared with a deer, and the chance to survive a muscle hit. */
+    frail: { run: 1, time: 1, survives: 0.8 },
+    /** You are told what gave you away when it runs from closer than this. */
+    tellWithin: 400,
+    /** How high its eyes are, and how much room its body needs. */
+    eye: 1.35,
+    girth: 0.5,
+    /** Where to look for it: the middle of the body, and the top of the back. */
+    middle: 1,
+    top: 1.2,
+    peltBase: 5,
+    /** How much bigger or smaller than usual one can be in a full hunt. */
+    sizes: [0.88, 1.24],
+    tracks: {
+      /** Metres between prints while walking, feeding and running. */
+      stride: 0.75,
+      shuffle: 5,
+      bound: 2.6,
+      /** How long a print is, and how far each side of the middle it lands. */
+      length: 0.15,
+      apart: 0.11,
+      /** Game hours between droppings, and how far behind they fall. */
+      droppingHours: 1.6,
+      droppingBehind: 0.8,
+      droppingSize: 0.24,
+    },
     walkSpeed: 1.3,
     grazeSpeed: 0.5,
     fleeSpeed: 14,
@@ -69,6 +107,203 @@ export const tuning = {
     /** How it checks a place that scared it: how far out it stops, and for how long. */
     checkDistance: 42,
     checkSeconds: 9,
+  },
+
+  rabbit: {
+    notices: { sight: 0.4, sound: 1, scent: 0.4 },
+    frail: { run: 0.25, time: 0.25, survives: 0.3 },
+    tellWithin: 50,
+    eye: 0.27,
+    girth: 0.15,
+    middle: 0.17,
+    top: 0.32,
+    peltBase: 0.5,
+    sizes: [0.88, 1.16],
+    tracks: {
+      /** One mark is a whole hop: two long back feet ahead of two small front feet. */
+      stride: 0.55,
+      shuffle: 1.6,
+      bound: 1.5,
+      length: 0.3,
+      apart: 0,
+      droppingHours: 0.8,
+      droppingBehind: 0.15,
+      droppingSize: 0.13,
+    },
+    walkSpeed: 1.5,
+    grazeSpeed: 0.7,
+    fleeSpeed: 11,
+    curiousAt: 30,
+    alarmedAt: 60,
+    fleeAt: 85,
+    hideHours: 0.7,
+    afterHiding: 40,
+    /** While feeding: how far one hop goes, and how long it nibbles between hops. */
+    hop: 0.35,
+    nibbleSeconds: [1.2, 4.5],
+    feedsWithin: 4.5,
+    /** While bolting: how far it swerves off its line, and how often it changes side. */
+    swerveAngle: 48,
+    swerveSeconds: [0.3, 0.65],
+    /** How far away it looks for tall grass to hide in. */
+    coverFrom: [14, 45],
+  },
+
+  squirrel: {
+    notices: { sight: 0.35, sound: 1, scent: 0.3 },
+    frail: { run: 0.2, time: 0.2, survives: 0.25 },
+    tellWithin: 45,
+    eye: 0.15,
+    girth: 0.1,
+    middle: 0.1,
+    top: 0.2,
+    peltBase: 0.3,
+    sizes: [0.9, 1.14],
+    tracks: {
+      /** One mark is a whole bound: two big back feet ahead of two small front feet, side by side. */
+      stride: 0.5,
+      shuffle: 1.3,
+      bound: 0.9,
+      length: 0.2,
+      apart: 0,
+      droppingHours: 1.2,
+      droppingBehind: 0.1,
+      droppingSize: 0.1,
+    },
+    walkSpeed: 1.6,
+    grazeSpeed: 0.75,
+    fleeSpeed: 7,
+    curiousAt: 30,
+    alarmedAt: 60,
+    fleeAt: 85,
+    hideHours: 0.4,
+    afterHiding: 40,
+    hop: 0.3,
+    nibbleSeconds: [1.5, 5],
+    feedsWithin: 5.5,
+    /** Seconds spent on the ground, then up in the tree, over and over through the day. */
+    forageSeconds: [70, 160],
+    restSeconds: [15, 40],
+    climbSpeed: 3.4,
+    /** How high it scolds from, and what share of the tree's height it hides at. */
+    scoldHeight: 2.7,
+    nestHeight: 0.55,
+    /** How long it scolds, and how often. Animals this close hear it and look up. */
+    scoldSeconds: 25,
+    scoldEvery: 1.7,
+    warnsWithin: 60,
+    /** Nearer than this, it stops scolding and climbs out of sight. */
+    tooClose: 6,
+  },
+
+  skunk: {
+    notices: { sight: 0.3, sound: 1, scent: 0.3 },
+    frail: { run: 0.25, time: 0.25, survives: 0.35 },
+    tellWithin: 45,
+    eye: 0.2,
+    girth: 0.18,
+    middle: 0.2,
+    top: 0.32,
+    peltBase: 0.6,
+    sizes: [0.88, 1.18],
+    tracks: {
+      stride: 0.3,
+      shuffle: 0.9,
+      bound: 0.7,
+      length: 0.1,
+      apart: 0.06,
+      droppingHours: 1.4,
+      droppingBehind: 0.25,
+      droppingSize: 0.14,
+    },
+    walkSpeed: 0.9,
+    grazeSpeed: 0.4,
+    /** It never hurries, even when wounded. */
+    fleeSpeed: 2.6,
+    curiousAt: 30,
+    alarmedAt: 60,
+    /** Out of reach on purpose: noticing you never makes it run. */
+    fleeAt: 101,
+    hideHours: 0.7,
+    afterHiding: 40,
+    digSeconds: [4, 11],
+    digsWithin: 4,
+    coverFrom: [10, 40],
+    /** It stamps when you are this close, lifts its tail at the next distance, and sprays at the last. */
+    stampWithin: 8,
+    tailWithin: 6,
+    sprayWithin: 4.5,
+    /** The least time each warning lasts, in seconds, and how long it takes to aim. */
+    stampSeconds: 2.5,
+    tailSeconds: 2.5,
+    aimSeconds: 0.9,
+    stampEvery: 0.8,
+    /** You must be this much further off, for this long, before it settles down again. */
+    settlesBeyond: 1,
+    settleSeconds: 2,
+    /** Seconds before it can spray again. */
+    refillSeconds: 90,
+    leaveSeconds: 20,
+  },
+
+  /** Being sprayed does no harm, but animals smell you from this many times as far, fading back to normal. */
+  spray: { scent: 3, seconds: 240 },
+
+  hurt: {
+    /** How far it runs before it falls, in metres. */
+    heartRun: [18, 48],
+    lungsRun: [60, 115],
+    /** Seconds until it dies, and how long it will still run if you push it. */
+    liverDies: 240,
+    liverRuns: 120,
+    muscleDies: 600,
+    /** How far it goes before it lies down, and again if you follow too soon. */
+    firstRun: 150,
+    pushedRun: 150,
+    pushedWithin: 45,
+    /** After a wound it notices you from this much further, up to the limit. */
+    wary: 2,
+    waryLimit: 300,
+    lostAfter: 900,
+  },
+
+  signs: {
+    /** Game hours before a sign is gone. */
+    mudHours: 48,
+    groundHours: 12,
+    /** Metres between drops of blood, and how far a muscle wound bleeds. */
+    bloodEvery: { heart: 0.6, lungs: 0.9, liver: 1.7, spine: 0.3, muscle: 3 },
+    muscleBleeds: 70,
+    readWithin: 2.6,
+  },
+
+  focus: { reach: 10, movingSeconds: 10, stillSeconds: 40, refillSeconds: 20 },
+
+  bow: {
+    speed: 55,
+    drawSeconds: 1.15,
+    /** Below this share of a full draw, letting go just lowers the bow. */
+    leastDraw: 0.4,
+    steadySeconds: 4,
+    nockSeconds: 1.1,
+    arrows: 10,
+    /** The aiming point is right at this distance. Arrows drop below it further out. */
+    sightedAt: 20,
+    gravity: 9.81,
+    /** How strongly air slows the arrow and pushes it sideways. */
+    drag: 0.0016,
+    pickUpWithin: 2.4,
+    /** How close an arrow passes before it is worth checking for a hit. */
+    checkWithin: 3,
+    startles: 12,
+  },
+
+  pelt: {
+    quality: [0, 0.4, 1, 1.5],
+    freshLossPerHour: 0.1 / 6,
+    leastFresh: 0.3,
+    harvestSeconds: 1.6,
+    harvestWithin: 2.6,
   },
 
   memory: {

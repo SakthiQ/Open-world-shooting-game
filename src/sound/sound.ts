@@ -1,7 +1,18 @@
 import { clamp, directionTo, distance, turn } from '../rules/maths';
+import type { Animal } from '../rules/animal';
+import type { Kind } from '../rules/species';
 import type { World } from '../rules/world';
 
-/** Simple made-up sounds: wind, your footsteps, and the deer's warnings. No sound files yet. */
+/** How each kind of animal sounds: how far it carries, in metres, and its voice as bursts of [loudness, tone, length]. */
+const voices: Record<Kind, { carries: number; snort: [number, number, number][]; stamp: [number, number, number][]; falls: number; scold?: [number, number, number][]; spray?: [number, number, number][] }> = {
+  deer: { carries: 170, snort: [[0.6, 900, 0.32], [0.35, 2100, 0.2]], stamp: [[0.55, 110, 0.12]], falls: 0.9 },
+  // A rustle and a tiny squeak as it bolts, and one dull thump of a back foot.
+  rabbit: { carries: 45, snort: [[0.3, 3400, 0.16], [0.14, 5200, 0.07]], stamp: [[0.5, 150, 0.09]], falls: 0.25 },
+  squirrel: { carries: 75, snort: [[0.3, 2900, 0.06]], stamp: [[0.25, 2500, 0.05]], falls: 0.18, scold: [[0.5, 2600, 0.05], [0.5, 2700, 0.05], [0.45, 2500, 0.05], [0.4, 2900, 0.05], [0.35, 3300, 0.24]] },
+  skunk: { carries: 40, snort: [[0.3, 1300, 0.2]], stamp: [[0.4, 210, 0.07], [0.12, 1800, 0.05]], falls: 0.4, spray: [[0.7, 3800, 0.55], [0.4, 6200, 0.4]] },
+};
+
+/** Simple made-up sounds: wind, your footsteps, and the animals' warnings. No sound files yet. */
 export class Sound {
   private context: AudioContext | undefined;
   private master!: GainNode;
@@ -46,7 +57,7 @@ export class Sound {
 
   update(seconds: number, world: World, yaw: number): void {
     if (!this.context || this.context.state !== 'running') return;
-    const { hunter, deer, wind, clock } = world;
+    const { hunter, animals, wind, clock } = world;
     const now = this.context.currentTime;
     this.wind.gain.gain.setTargetAtTime(0.015 + wind.speed * 0.011, now, 0.6);
     this.wind.tone.frequency.setTargetAtTime(260 + wind.speed * 70, now, 0.6);
@@ -59,39 +70,55 @@ export class Sound {
       if (hunter.inTallGrass) this.burst(loud * 0.6, 3200, 0.16);
     }
 
-    const away = distance(hunter, deer);
     const facing = yaw + Math.PI;
-    const side = Math.sin(turn(directionTo(hunter, deer), facing));
-    const near = clamp(1 - away / 170, 0, 1) ** 1.6;
-    for (const s of deer.sounds) {
+    /** How loud an animal is from here, and on which side. */
+    const from = (animal: Animal): { near: number; side: number } => ({
+      near: clamp(1 - distance(hunter, animal) / voices[animal.species.kind].carries, 0, 1) ** 1.6,
+      side: Math.sin(turn(directionTo(hunter, animal), facing)),
+    });
+    for (const { from: animal, sound: s } of world.calls) {
+      const { near, side } = from(animal);
       if (near <= 0) continue;
-      if (s === 'snort') { this.burst(near * 0.6, 900, 0.32, side); this.burst(near * 0.35, 2100, 0.2, side); }
-      else this.burst(near * 0.55, 110, 0.12, side);
+      const voice = voices[animal.species.kind];
+      // Quick chucks one after another, ending in a rasp.
+      if (s === 'scold') { voice.scold?.forEach(([loud, tone, length], i) => this.burst(near * loud, tone, length, side, i * 0.13, 5)); continue; }
+      for (const [loud, tone, length] of s === 'spray' ? voice.spray ?? [] : s === 'snort' ? voice.snort : voice.stamp) this.burst(near * loud, tone, length, side);
+    }
+
+    for (const { what, to } of world.happenings) {
+      const { near, side } = to ? from(to) : { near: 0, side: 0 };
+      if (what === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
+      else if (what === 'hit') this.burst(0.25 + near * 0.6, 150, 0.16, side);
+      else if (what === 'landed') this.burst(0.12, 700, 0.07);
+      else if (what === 'fell') this.burst(near * (to ? voices[to.species.kind].falls : 0), 90, 0.4, side);
+      else if (what === 'pickedUp') this.burst(0.1, 2600, 0.06);
     }
 
     this.nextBird -= seconds;
     if (this.nextBird <= 0) {
       this.nextBird = 2 + Math.random() * 7;
-      // Birds go quiet at night, and while the deer is running.
-      if (!clock.isNight && deer.mood !== 'fleeing') this.bird();
+      // Birds go quiet at night, and while something is running.
+      if (!clock.isNight && !animals.some((a) => a.mood === 'fleeing' && distance(hunter, a) < voices[a.species.kind].carries * 2)) this.bird();
     }
   }
 
-  private burst(loud: number, tone: number, length: number, side = 0): void {
+  private burst(loud: number, tone: number, length: number, side = 0, after = 0, narrow = 1): void {
     const c = this.context!;
+    const at = c.currentTime + after;
     const source = c.createBufferSource();
     source.buffer = this.hiss;
     const filter = c.createBiquadFilter();
     filter.type = tone < 200 ? 'lowpass' : 'bandpass';
+    filter.Q.value = narrow;
     filter.frequency.value = tone * (0.9 + Math.random() * 0.2);
     const gain = c.createGain();
-    gain.gain.setValueAtTime(0, c.currentTime);
-    gain.gain.linearRampToValueAtTime(loud, c.currentTime + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + length);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(loud, at + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
     const pan = c.createStereoPanner();
     pan.pan.value = clamp(side, -0.9, 0.9);
     source.connect(filter).connect(gain).connect(pan).connect(this.master);
-    source.start(c.currentTime, Math.random() * 2, length + 0.05);
+    source.start(at, Math.random() * 2, length + 0.05);
   }
 
   private bird(): void {

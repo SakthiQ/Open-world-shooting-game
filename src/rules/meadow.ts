@@ -1,5 +1,5 @@
 import { tuning } from '../settings/tuning';
-import { distance, noise, randomFrom, smoothstep, type Point } from './maths';
+import { directionTo, distance, mix, noise, randomFrom, smoothstep, type Point } from './maths';
 
 export type Need = 'food' | 'water' | 'bed';
 
@@ -32,6 +32,21 @@ export const thickets: readonly Point[] = [
   { x: 60, z: 170 }, { x: 80, z: -160 }, { x: 170, z: 85 }, { x: 172, z: -55 },
 ];
 
+/** A rabbit's home: two patches it keeps nibbled short, and tall grass where it rests. */
+export interface Warren { lawn: Point; patch: Point; form: Point }
+export const warrens: readonly Warren[] = [
+  { lawn: { x: 0, z: -105 }, patch: { x: 0, z: -59 }, form: { x: -7, z: -82 } },
+  { lawn: { x: 95, z: -45 }, patch: { x: 95, z: -7 }, form: { x: 111, z: -63 } },
+  { lawn: { x: -10, z: 95 }, patch: { x: -10, z: 133 }, form: { x: 14, z: 94 } },
+  { lawn: { x: -110, z: 60 }, patch: { x: -110, z: 98 }, form: { x: -128, z: 44 } },
+];
+const lawns = warrens.flatMap((w) => [w.lawn, w.patch]);
+/** How much the rabbits have nibbled the grass here, from 0 to 1. */
+export const lawnAt = (x: number, z: number): number => {
+  const { lawnRadius } = tuning.meadow;
+  return Math.max(...lawns.map((l) => 1 - smoothstep(lawnRadius, lawnRadius + 4, distance({ x, z }, l))));
+};
+
 const toCreek = (x: number, z: number): number => Math.abs(z - creekAt(x)) / Math.hypot(1, Math.cos(x / 60) / 3);
 
 /** The ground before the creek cuts into it. */
@@ -58,13 +73,52 @@ export function grassAt(x: number, z: number): number {
   }
   const creek = toCreek(x, z);
   tall *= smoothstep(4, 8, creek);
-  const height = 0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5));
+  let height = 0.26 + 0.12 * noise(x / 3, z / 3) + tall * (0.66 + 0.2 * noise(x / 5 + 9, z / 5));
+  const lawn = lawnAt(x, z);
+  if (lawn > 0) height = mix(height, Math.min(height, tuning.meadow.lawnGrass), lawn);
+  const dug = dugAt(x, z);
+  if (dug > 0) height = mix(height, Math.min(height, tuning.meadow.dugGrass), dug);
+  const needles = needlesAt(x, z);
+  if (needles > 0) height = mix(height, Math.min(height, tuning.meadow.needleGrass), needles);
   return height * smoothstep(2.2, 3.6, creek);
 }
+
+/** The trees squirrels live in: old pines with long bare trunks. */
+export interface Tree extends Point { height: number }
+/** How thick an old pine is at a height, in metres from its middle to the bark. */
+export const trunkAt = (tree: Tree, up: number): number => mix(0.35, 0.2, Math.min(1, up / (tree.height * 0.75)));
 
 export const isTallGrass = (x: number, z: number): boolean => grassAt(x, z) >= tuning.meadow.tallGrass;
 
 export const blockers: readonly Blocker[] = makeBlockers();
+
+/** A skunk's home: a bed beside a rock where it sleeps out the day, and two places it digs for grubs. */
+export interface Den { bed: Point; evening: Point; morning: Point }
+const den = (rock: number, evening: Point, morning: Point): Den => {
+  const r = blockers[rock]!;
+  const way = directionTo(r, evening);
+  const out = r.radius + 0.45;
+  return { bed: { x: r.x + Math.sin(way) * out, z: r.z + Math.cos(way) * out }, evening, morning };
+};
+export const dens: readonly Den[] = [
+  den(21, { x: 67, z: -112 }, { x: 52, z: -138 }),
+  den(18, { x: -64, z: 102 }, { x: -63, z: 132 }),
+  den(0, { x: -140, z: -61 }, { x: -114, z: -46 }),
+];
+const diggings = dens.flatMap((d) => [d.evening, d.morning]);
+/** How torn up the ground is, from 0 to 1. */
+export function dugAt(x: number, z: number): number {
+  const { dugRadius } = tuning.meadow;
+  return Math.max(...diggings.map((p) => 1 - smoothstep(dugRadius - 1.5, dugRadius + 1.5, distance({ x, z }, p))));
+}
+
+/** Picked from the lone trees, to be well apart and clear of where the deer feeds. */
+export const oldPines: readonly Tree[] = [2, 6, 10, 13, 14].map((i) => blockers.filter((b) => b.kind === 'tree')[i]!);
+/** How thickly fallen needles cover the ground, from 0 to 1. */
+export function needlesAt(x: number, z: number): number {
+  const { needleRadius } = tuning.meadow;
+  return Math.max(...oldPines.map((t) => 1 - smoothstep(needleRadius - 1, needleRadius + 2, distance({ x, z }, t))));
+}
 
 function makeBlockers(): Blocker[] {
   const random = randomFrom(1908);
@@ -125,6 +179,8 @@ export function keepClear(p: Point, body: number, towards: Point): void {
     const gap = o.radius + body;
     const dx = p.x - o.x;
     const dz = p.z - o.z;
+    // Nearly everything is nowhere near, and this is much quicker than measuring.
+    if (dx >= gap || dx <= -gap || dz >= gap || dz <= -gap) continue;
     const d = Math.hypot(dx, dz);
     if (d >= gap) continue;
     const nx = d > 0.001 ? dx / d : 1;

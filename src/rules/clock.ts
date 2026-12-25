@@ -1,13 +1,22 @@
 import { tuning } from '../settings/tuning';
 
-export class Clock {
-  /** Game hours since midnight on day 1. */
-  private total: number = tuning.clock.startHour;
+export type Mode = 'hunt' | 'stalk';
 
-  tick(seconds: number): void { this.total += (seconds / tuning.clock.daySeconds) * 24; }
+export class Clock {
+  /** Game hours since midnight on day 1. Below zero before the game begins. */
+  total: number;
+  /** Real seconds in one game hour. */
+  readonly hourSeconds: number;
+
+  constructor(mode: Mode = 'stalk', total: number = tuning.clock.startHour) {
+    this.hourSeconds = tuning.clock.daySeconds[mode] / 24;
+    this.total = total;
+  }
+
+  tick(seconds: number): void { this.total += seconds / this.hourSeconds; }
 
   get day(): number { return Math.floor(this.total / 24) + 1; }
-  get hour(): number { return this.total % 24; }
+  get hour(): number { return ((this.total % 24) + 24) % 24; }
   get isNight(): boolean { return isNight(this.hour); }
 
   get label(): string {
@@ -18,4 +27,3 @@ export class Clock {
 }
 
 export const isNight = (hour: number): boolean => hour >= tuning.clock.nightStarts || hour < tuning.clock.nightEnds;
-export const secondsPerHour = (): number => tuning.clock.daySeconds / 24;

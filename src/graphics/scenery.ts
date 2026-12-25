@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { randomFrom } from '../rules/maths';
-import { blockers, groundAt } from '../rules/meadow';
+import { blockers, groundAt, oldPines } from '../rules/meadow';
 
 function paint(geometry: BufferGeometry, colour: string): BufferGeometry {
   const flat = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -22,6 +22,21 @@ function pine(): BufferGeometry {
   const parts = [paint(new CylinderGeometry(0.014, 0.03, 0.3, 6).translate(0, 0.14, 0), '#5b5147')];
   for (const [y, r, h, c] of [[0.36, 0.2, 0.36, '#4a5743'], [0.58, 0.15, 0.34, '#52604a'], [0.82, 0.095, 0.36, '#5c6b52']] as const) {
     parts.push(paint(new ConeGeometry(r, h, 7).rotateY(y * 9).translate(0, y, 0), c));
+  }
+  const tree = mergeGeometries(parts);
+  tree.computeVertexNormals();
+  return tree;
+}
+
+/** An old pine, bare for the first few metres. One metre tall, but already as wide as it should be. */
+function oldPine(): BufferGeometry {
+  const parts = [paint(new CylinderGeometry(0.2, 0.36, 0.8, 9).translate(0, 0.375, 0), '#6d5646')];
+  for (const [y, r, h, c] of [[0.52, 2.3, 0.26, '#46543f'], [0.68, 1.8, 0.27, '#4e5c45'], [0.87, 1.15, 0.28, '#5a6a4f']] as const) {
+    parts.push(paint(new ConeGeometry(r, h, 8).rotateY(y * 9).translate(0, y, 0), c));
+  }
+  // Stubs of dead branches.
+  for (const [y, turn] of [[0.2, 0.6], [0.27, 2.9], [0.33, 4.6]] as const) {
+    parts.push(paint(new CylinderGeometry(0.02, 0.05, 0.5, 4).rotateZ(-Math.PI / 2).scale(1, 0.1, 1).translate(0.45, 0, 0).rotateY(turn).translate(0, y, 0), '#5f4a3a'));
   }
   const tree = mergeGeometries(parts);
   tree.computeVertexNormals();
@@ -55,7 +70,7 @@ export function makeScenery(): Group {
     stones.setMatrixAt(i, at.matrix);
   });
 
-  const trees = blockers.filter((b) => b.kind === 'tree').map((b) => ({ x: b.x, z: b.z, height: b.height }));
+  const trees = blockers.filter((b) => b.kind === 'tree').filter((b) => !oldPines.includes(b)).map((b) => ({ x: b.x, z: b.z, height: b.height }));
   const cast = trees.length;
   // The forest around the edge, thicker further out.
   while (trees.length < cast + 620) {
@@ -78,7 +93,15 @@ export function makeScenery(): Group {
   };
   const inside = plant(trees.slice(0, cast));
   const border = plant(trees.slice(cast));
-  for (const m of [stones, inside]) { m.castShadow = true; m.receiveShadow = true; }
-  group.add(stones, inside, border);
+  const old = new InstancedMesh(oldPine(), solid, oldPines.length);
+  oldPines.forEach((t, i) => {
+    at.position.set(t.x, groundAt(t.x, t.z), t.z);
+    at.rotation.set(0, i * 1.7, 0);
+    at.scale.set(1, t.height, 1);
+    at.updateMatrix();
+    old.setMatrixAt(i, at.matrix);
+  });
+  for (const m of [stones, inside, old]) { m.castShadow = true; m.receiveShadow = true; }
+  group.add(stones, inside, old, border);
   return group;
 }

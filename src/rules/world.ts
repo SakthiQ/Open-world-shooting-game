@@ -1,48 +1,256 @@
-import { Clock } from './clock';
+import { tuning } from '../settings/tuning';
+import type { Animal, AnimalSound } from './animal';
+import { pierce, type Organ, type Vec } from './body';
+import { Bow, fly, hasLanded, sightLift, type Arrow } from './bow';
+import { Clock, type Mode } from './clock';
 import { Deer } from './deer';
+import { Focus } from './focus';
 import { Hunter, type Steps } from './hunter';
-import { randomFrom } from './maths';
-import { spots } from './meadow';
+import { distance, mix, randomFrom } from './maths';
+import { dens, groundAt, oldPines, spots, warrens } from './meadow';
+import { freshness, price, rate, type Stars, type Worth } from './pelt';
+import { Rabbit } from './rabbit';
+import { Signs } from './signs';
+import { Skunk } from './skunk';
+import { Squirrel } from './squirrel';
 import { Wind } from './wind';
 
 const step = 1 / 60;
+const arrowStep = 1 / 480;
+
+/** What the player is doing with their hands and eyes. */
+export interface Actions {
+  pull: boolean;
+  lower: boolean;
+  focus: boolean;
+  use: boolean;
+  /** Where they look, including any unsteadiness. */
+  yaw: number;
+  pitch: number;
+}
+export const idle: Actions = { pull: false, lower: false, focus: false, use: false, yaw: 0, pitch: 0 };
+
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed';
+/** Something worth a sound or a message, and the animal it happened to. */
+export interface Happening { what: Event; to?: Animal }
+
+export interface Harvest extends Worth { animal: string; hits: readonly Organ[]; why: string; pays: number; minutes: number }
 
 /** Everything that happens in the meadow, with no graphics. */
 export class World {
-  readonly clock = new Clock();
+  readonly clock: Clock;
   readonly wind: Wind;
   readonly hunter = new Hunter(14, -160);
+  /** Everything alive or dead in the meadow. */
+  readonly animals: Animal[] = [];
+  /** The deer is in every mode, and the stalk test is about it alone. */
   readonly deer: Deer;
+  readonly signs = new Signs();
+  readonly focus = new Focus();
+  readonly bow = new Bow();
+  readonly arrows: Arrow[] = [];
+  /** What happened during the last tick. */
+  happenings: Happening[] = [];
+  /** Every sound an animal made during the last tick. */
+  calls: { from: Animal; sound: AnimalSound }[] = [];
+  harvest: Harvest | undefined;
+  /** 0 to 1 while harvesting. */
+  harvesting = 0;
   private owed = 0;
+  private readonly random: () => number;
 
-  constructor(seed = 1) {
-    const random = randomFrom(seed);
-    this.wind = new Wind(1 + random() * 40);
+  constructor(seed = 1, readonly mode: Mode = 'stalk') {
+    this.random = randomFrom(seed);
+    this.wind = new Wind(1 + this.random() * 40);
     const home = spots.find((s) => s.need === 'food')!;
-    this.deer = new Deer(home.x, home.z, random);
+    this.deer = new Deer(home.x, home.z, this.random, mode === 'hunt' ? mix(...tuning.deer.sizes, this.random()) : 1);
+    this.animals.push(this.deer);
+    // Everything but the deer has its own luck, so adding one never changes the others.
+    if (mode === 'hunt') {
+      const luck = (i: number): (() => number) => randomFrom(seed * 7919 + i);
+      warrens.forEach((home, i) => this.animals.push(new Rabbit(home, luck(i + 1))));
+      oldPines.forEach((home, i) => this.animals.push(new Squirrel(home, luck(i + 11))));
+      dens.forEach((home, i) => this.animals.push(new Skunk(home, luck(i + 21))));
+    }
+    this.clock = new Clock(mode, mode === 'hunt' ? tuning.clock.startHour - 24 : undefined);
+    // The animals have already lived a day here, so there are tracks to find.
+    if (mode === 'hunt') while (this.clock.total < tuning.clock.startHour) this.advance(1 / 10, false);
   }
 
   /** Advances by real time, in small equal steps so speed never changes the outcome. */
-  tick(seconds: number, steps: Steps): void {
+  tick(seconds: number, steps: Steps, actions: Actions = idle): void {
+    this.happenings = [];
+    this.calls = [];
     this.owed += Math.min(seconds, 0.25);
     while (this.owed >= step) {
       this.owed -= step;
       this.hunter.tick(step, steps);
       this.advance(step, true);
+      if (this.mode === 'hunt') this.hunt(step, actions);
     }
   }
 
-  /** Jumps ahead for testing. The deer cannot notice the hunter while time is skipped. */
+  /** Jumps ahead for testing. The animals cannot notice the hunter while time is skipped. */
   skip(hours: number): void {
-    const from = this.clock.day * 24 + this.clock.hour;
-    while (this.clock.day * 24 + this.clock.hour < from + hours) this.advance(1 / 20, false);
+    const until = this.clock.total + hours;
+    while (this.clock.total < until) this.advance(this.mode === 'hunt' ? 1 / 10 : 1 / 20, false);
   }
 
   private advance(seconds: number, noticed: boolean): void {
     this.clock.tick(seconds);
     this.wind.tick(seconds);
-    this.deer.tick(seconds, noticed ? this.hunter : undefined, {
-      hour: this.clock.hour, night: this.clock.isNight, wind: this.wind,
+    const around = { hour: this.clock.hour, night: this.clock.isNight, wind: this.wind, hourSeconds: this.clock.hourSeconds };
+    for (const animal of this.animals) {
+      const { life } = animal;
+      animal.tick(seconds, noticed ? this.hunter : undefined, around);
+      if (this.mode === 'hunt') this.signs.tick(seconds / this.clock.hourSeconds, this.clock.total, animal, animal.random);
+      if (life !== 'dead' && animal.life === 'dead') this.onDeath(animal);
+      for (const sound of animal.sounds) {
+        if (noticed) this.calls.push({ from: animal, sound });
+        if (sound === 'scold') this.warnOthers(animal);
+        if (sound === 'spray' && animal instanceof Skunk) this.spray(animal);
+      }
+    }
+  }
+
+  private spray(from: Skunk): void {
+    const caught = from.reaches(this.hunter);
+    if (caught) this.hunter.sprayed = tuning.spray.seconds;
+    this.happenings.push({ what: caught ? 'sprayed' : 'sprayMissed', to: from });
+  }
+
+  /** Every other kind of animal in earshot looks up. */
+  private warnOthers(from: Animal): void {
+    const heard = this.animals.filter((a) => a.species !== from.species && distance(a, from) < tuning.squirrel.warnsWithin);
+    if (heard.filter((a) => a.warn(from)).length > 0) this.happenings.push({ what: 'warned', to: from });
+  }
+
+  private onDeath(animal: Animal): void {
+    animal.hunt.diedAt = this.clock.total;
+    this.happenings.push({ what: 'fell', to: animal });
+    this.signs.pool(animal, this.clock.total, animal.bleeding ?? 'muscle', animal.random);
+  }
+
+  private hunt(seconds: number, actions: Actions): void {
+    const { hunter, bow } = this;
+    this.focus.tick(seconds, actions.focus, hunter.moving);
+    const speed = bow.tick(seconds, actions.pull, actions.lower);
+    if (speed !== undefined) this.loose(speed, actions.yaw, actions.pitch);
+    for (const a of this.arrows) if (a.state === 'flying') this.carry(a, seconds);
+
+    for (const animal of this.animals) {
+      const { hunt } = animal;
+      if (hunt.sinceHit === undefined || hunt.taken) continue;
+      hunt.sinceHit += seconds;
+      if (!hunt.lost && hunt.sinceHit > tuning.hurt.lostAfter) { hunt.lost = true; this.happenings.push({ what: 'lost', to: animal }); }
+    }
+
+    const beside = this.carcassNearby();
+    if (beside && actions.use) {
+      this.harvesting += seconds / tuning.pelt.harvestSeconds;
+      if (this.harvesting >= 1) this.takePelt(beside);
+    } else {
+      this.harvesting = Math.max(0, this.harvesting - seconds * 3);
+      if (actions.use) this.pickUp();
+    }
+  }
+
+  private loose(speed: number, yaw: number, pitch: number): void {
+    const { hunter } = this;
+    const up = pitch + sightLift;
+    const flat = Math.cos(up);
+    const eye = hunter.crouched ? tuning.hunter.crouchedEye : tuning.hunter.standingEye;
+    this.arrows.push({
+      x: hunter.x, y: groundAt(hunter.x, hunter.z) + eye - 0.06, z: hunter.z,
+      vx: -Math.sin(yaw) * flat * speed, vy: Math.sin(up) * speed, vz: -Math.cos(yaw) * flat * speed,
+      state: 'flying', age: 0,
     });
+    this.happenings.push({ what: 'loose' });
+  }
+
+  private carry(a: Arrow, seconds: number): void {
+    for (let left = seconds; left > 0; left -= arrowStep) {
+      const was = { x: a.x, y: a.y, z: a.z };
+      fly(a, arrowStep, this.wind);
+      const hit = this.firstInTheWay(was, a);
+      if (hit) {
+        const { animal } = hit;
+        a.state = 'inside';
+        a.hit = animal;
+        animal.hunt.sinceHit ??= 0;
+        animal.strike(hit.organ, this.hunter);
+        this.happenings.push({ what: 'hit', to: animal });
+        // A finishing shot ends it at once.
+        if (animal.life === 'dead') this.onDeath(animal);
+        return;
+      }
+      if (hasLanded(a) || a.age > 6) {
+        a.state = 'stuck';
+        a.y = Math.max(a.y, groundAt(a.x, a.z));
+        this.happenings.push({ what: 'landed' });
+        for (const animal of this.animals) if (distance(a, animal) < tuning.bow.startles) animal.startle(a);
+        return;
+      }
+    }
+  }
+
+  /** The first living animal an arrow meets on one small step of its flight. */
+  private firstInTheWay(from: Vec, to: Vec): { animal: Animal; organ: Organ; at: number } | undefined {
+    let first: { animal: Animal; organ: Organ; at: number } | undefined;
+    for (const animal of this.animals) {
+      if (animal.life === 'dead' || distance(to, animal) >= tuning.bow.checkWithin) continue;
+      const length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+      const way = { x: (to.x - from.x) / length, y: (to.y - from.y) / length, z: (to.z - from.z) / length };
+      const hit = pierce(animal, { ...from, y: from.y - groundAt(animal.x, animal.z) - animal.up }, way, length);
+      if (hit && (!first || hit.at < first.at)) first = { animal, ...hit };
+    }
+    return first;
+  }
+
+  /** The animal hit most recently, until its pelt is taken. */
+  get quarry(): Animal | undefined {
+    return this.animals.filter((a) => a.hunt.sinceHit !== undefined && !a.hunt.taken)
+      .sort((a, b) => a.hunt.sinceHit! - b.hunt.sinceHit!)[0];
+  }
+
+  /** The nearest dead animal within reach that still has its pelt. */
+  carcassNearby(): Animal | undefined {
+    const away = (a: Animal): number => distance(a, this.hunter);
+    return this.animals.filter((a) => a.life === 'dead' && !a.hunt.taken && away(a) < tuning.pelt.harvestWithin)
+      .sort((a, b) => away(a) - away(b))[0];
+  }
+
+  /** The nearest arrow within reach. */
+  arrowNearby(): Arrow | undefined {
+    return this.arrows.find((a) => a.state === 'stuck' && distance(a, this.hunter) < tuning.bow.pickUpWithin);
+  }
+
+  private pickUp(): void {
+    const found = this.arrowNearby();
+    if (!found) return;
+    this.arrows.splice(this.arrows.indexOf(found), 1);
+    this.bow.arrows++;
+    this.happenings.push({ what: 'pickedUp' });
+  }
+
+  private takePelt(animal: Animal): void {
+    const { hunt, species } = animal;
+    const { stars, why } = rate(animal.hits);
+    const worth: Worth = {
+      base: species.ways.peltBase, rarity: 1, stars, size: Math.round(animal.size * 10) / 10,
+      fresh: Math.round(freshness(this.clock.total - (hunt.diedAt ?? this.clock.total)) * 100) / 100,
+    };
+    hunt.taken = true;
+    this.harvesting = 0;
+    this.harvest = { ...worth, animal: species.name, hits: [...animal.hits], why, pays: price(worth), minutes: (hunt.sinceHit ?? 0) / 60 };
+    const inside = this.arrows.filter((a) => a.hit === animal).length;
+    this.bow.arrows += inside;
+    this.arrows.splice(0, this.arrows.length, ...this.arrows.filter((a) => a.hit !== animal));
+    if (species.pocket) this.animals.splice(this.animals.indexOf(animal), 1);
+    this.happenings.push({ what: 'harvested', to: animal });
   }
 }
+
+export type { Stars };
+/** Where the middle of the chest is, for aiming in tests. */
+export const chestHeight = ({ species: { anatomy }, pose, size }: Animal): number => (anatomy.chest - anatomy.stance[pose].low) * size;

@@ -10,9 +10,9 @@ A slow, first-person hunting game for the browser, set in a remote valley in 190
 | Stage | What you can play | Status |
 | --- | --- | --- |
 | 0. Setup | An empty scene, online at a link | Done |
-| 1. Stalk test | Sneaking up on one deer that remembers you | Ready to play test |
-| 2. One full hunt | Tracking, bow, blood trail and pelt price | |
-| 3. Finished forest | Five animals, rifle, rain, sound and camp | |
+| 1. Stalk test | Sneaking up on one deer that remembers you | Built, play test still to run |
+| 2. One full hunt | Tracking, bow, blood trail and pelt price | Ready to play test |
+| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit, squirrel and skunk ready to play test |
 | 4. Living valley | Two regions of free hunting. **First public release** | |
 | 5. Making things | Weapon building, home and wagon | |
 | 6. Story | Town, people, four chapters, three endings | |
@@ -29,6 +29,10 @@ npm run dev
 
 Then open the address it prints. `npm test` checks the rules, and `npm run build` makes the version that goes online.
 
+## Play it offline
+
+`npm run offline` packs the whole game into one file, `offline/Wilderness-Trail.html`. Double-click it to play. It needs no internet, no install and no other files, so you can copy it to a USB stick or send it to a friend.
+
 ## Controls
 
 | Key | Action |
@@ -37,20 +41,30 @@ Then open the address it prints. `npm test` checks the rules, and `npm run build
 | C | Crouch or stand |
 | Shift | Run |
 | Z or right mouse | Look closer |
+| F | Hold for Tracking Focus |
+| Left mouse or Space | Hold to draw the bow, let go to shoot |
+| X | Lower the bow without shooting |
+| E | Pick up an arrow, or hold to take the pelt |
 | Esc | Pause |
-| T | Test panel: what the deer senses and remembers. **Keep this from play testers, because it gives the secret away** |
+| T | Test panel: what an animal senses and remembers, with buttons to pick one and stand near it. **Keep this from play testers, because it gives the secret away** |
 
 ## Where things are
 
 | Folder | What is in it |
 | --- | --- |
-| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly |
+| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts`, `rabbit.ts`, `squirrel.ts` and `skunk.ts` hold what is special to each |
 | `src/graphics` | Everything drawn in 3D |
 | `src/settings` | `tuning.ts`, the one file with every number to adjust |
 | `src/sound` | Sound |
 | `src/ui` | Menus and on-screen information |
-| `public/models` | Models exported from Blender as `.glb` |
+| `src/models` | Models exported from Blender as `.glb` |
+| `models` | The same models as `.blend` files, to open in Blender |
+| `tools/models` | The script that builds the models |
 | `tests` | Automatic checks, run on every pull request |
+
+## Change a model
+
+Open a file from `models` in Blender, edit it, and export it over the matching file in `src/models` as glTF Binary. Turn normals off in the export settings, because the game shades every face flat. Keep the bone names, since the game moves the animals by them. `python tools/models/build.py` rebuilds every model from scratch and overwrites hand edits. Add a name, such as `rabbit`, to rebuild only that one.
 
 ## Put it online
 

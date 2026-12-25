@@ -144,9 +144,9 @@ describe('its days', () => {
   });
 });
 
-test('a day lasts 8 minutes and the clock wraps at midnight', () => {
+test('a stalk test day lasts 8 minutes and the clock wraps at midnight', () => {
   const clock = new Clock();
-  clock.tick(tuning.clock.daySeconds);
+  clock.tick(tuning.clock.daySeconds.stalk);
   expect([clock.day, clock.label]).toEqual([2, '05:30']);
 });
 

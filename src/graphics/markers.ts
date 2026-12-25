@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Line, LineBasicMaterial } from 'three';
 import { tuning } from '../settings/tuning';
+import type { Animal } from '../rules/animal';
 import { radians } from '../rules/maths';
 import { groundAt, spots } from '../rules/meadow';
 import { scentReach } from '../rules/senses';
@@ -7,7 +8,7 @@ import type { World } from '../rules/world';
 
 const points = 64;
 
-/** Lines on the ground that show what the deer knows. Only for the test panel. */
+/** Lines on the ground that show what one animal knows. Only for the test panel. */
 export class Markers {
   readonly group = new Group();
   private readonly scent = line('#f2c14e');
@@ -21,7 +22,8 @@ export class Markers {
     spots.forEach((s, i) => circle(this.spots[i]!, s.x, s.z, 4));
   }
 
-  update({ hunter, deer, wind }: World): void {
+  /** Shows the animal picked in the test panel. */
+  update({ hunter, wind }: World, animal: Animal): void {
     if (!this.group.visible) return;
     const reach = scentReach(wind);
     const wide = radians(tuning.senses.smell.coneAngle) / 2;
@@ -33,9 +35,9 @@ export class Markers {
         return [hunter.x + Math.sin(a) * reach, hunter.z + Math.cos(a) * reach];
       });
     }
-    trace(this.gaze, (t) => [deer.x + Math.sin(deer.facing) * t * 12, deer.z + Math.cos(deer.facing) * t * 12]);
+    trace(this.gaze, (t) => [animal.x + Math.sin(animal.facing) * t * 12, animal.z + Math.cos(animal.facing) * t * 12]);
     this.places.forEach((mark, i) => {
-      const p = deer.memory.places[i];
+      const p = animal.memory?.places[i];
       mark.visible = Boolean(p);
       if (p) circle(mark, p.x, p.z, tuning.memory.placeRadius);
     });
