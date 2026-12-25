@@ -1,6 +1,7 @@
 import { clamp, directionTo, distance, turn } from '../rules/maths';
 import { camp } from '../rules/meadow';
 import type { Animal } from '../rules/animal';
+import { tuning } from '../settings/tuning';
 import type { Kind } from '../rules/species';
 import type { World } from '../rules/world';
 
@@ -24,6 +25,8 @@ export class Sound {
   private walked = 0;
   private nextBird = 3;
   private nextCrackle = 0;
+  /** Birds stay silent for a while after a shot. */
+  private hush = 0;
   private muted = false;
 
   /** Browsers only allow sound after a click, so this runs when play starts. */
@@ -95,6 +98,9 @@ export class Sound {
     for (const { what, to } of world.happenings) {
       const { near, side } = to ? from(to) : { near: 0, side: 0 };
       if (what === 'cracked') { this.burst(0.5, 1400, 0.05); this.burst(0.3, 3000, 0.09, 0, 0.012); }
+      else if (what === 'fired') this.shot();
+      else if (what === 'empty') this.burst(0.2, 2800, 0.03);
+      else if (what === 'loaded') { this.burst(0.18, 2200, 0.04); this.burst(0.14, 1300, 0.05, 0, 0.07); }
       else if (what === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
       else if (what === 'hit') this.burst(0.25 + near * 0.6, 150, 0.16, side);
       else if (what === 'landed') this.burst(0.12, 700, 0.07);
@@ -111,7 +117,8 @@ export class Sound {
       if (warm > 0) this.burst(warm * (0.05 + Math.random() * 0.12), 1500 + Math.random() * 2500, 0.03, Math.sin(turn(directionTo(hunter, camp.fire), facing)));
     }
 
-    this.nextBird -= seconds;
+    this.hush = Math.max(0, this.hush - seconds);
+    this.nextBird -= this.hush > 0 ? 0 : seconds;
     if (this.nextBird <= 0) {
       this.nextBird = 2 + Math.random() * 7;
       // Birds go quiet at night, and while something is running.
@@ -164,6 +171,16 @@ export class Sound {
     voice.connect(throat).connect(gain).connect(pan).connect(this.master);
     for (const part of [voice, shake]) { part.start(at); part.stop(at + length + 0.05); }
     this.burst(loud * 0.5, 480, length * 0.8, side);
+  }
+
+  /** A crack, a boom that rolls back off the hills, and then the bolt being worked. */
+  private shot(): void {
+    this.hush = 40;
+    this.burst(1.6, 1500, 0.09);
+    this.burst(1.8, 110, 0.55);
+    for (const [after, loud, side] of [[0.35, 0.35, -0.7], [0.62, 0.24, 0.6], [1.05, 0.14, -0.2]] as const) this.burst(loud, 150, 0.7, side, after);
+    const { boltSeconds } = tuning.rifle;
+    for (const [at, tone] of [[0.25, 2400], [0.42, 1700], [0.7, 1500], [0.88, 2600]] as const) this.burst(0.16, tone, 0.04, 0.2, at * boltSeconds);
   }
 
   private bird(): void {

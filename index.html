@@ -16,6 +16,7 @@
       <div id="haze" class="hud-haze"></div>
       <div id="edges" class="hud-edges"></div>
       <div id="hurt" class="hud-hurt"></div>
+      <div id="scope" class="hud-scope" hidden><i></i></div>
       <div class="hud-time">
         <p id="time" class="time"></p>
         <p id="closest" class="quiet"></p>
@@ -84,7 +85,9 @@
         <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
         <div><dt><kbd>C</kbd></dt><dd>Crouch or stand</dd></div>
         <div><dt><kbd>Shift</kbd></dt><dd>Run</dd></div>
-        <div><dt><kbd>Z</kbd> or right mouse</dt><dd>Look closer</dd></div>
+        <div><dt><kbd>Z</kbd> or right mouse</dt><dd>Look closer, or through the scope</dd></div>
+        <div data-hunt><dt><kbd>1</kbd><kbd>2</kbd></dt><dd>Bow or rifle</dd></div>
+        <div data-hunt><dt><kbd>R</kbd></dt><dd>Hold to load the rifle</dd></div>
         <div data-hunt><dt><kbd>F</kbd></dt><dd>Hold to track</dd></div>
         <div data-hunt><dt>Left mouse or <kbd>Space</kbd></dt><dd>Hold to draw, let go to shoot</dd></div>
         <div data-hunt><dt><kbd>X</kbd></dt><dd>Lower the bow</dd></div>
@@ -148,6 +151,17 @@
         <tfoot><tr><th scope="row">Money saved</th><td id="savedMoney"></td></tr></tfoot>
       </table>
       <p id="morningAdvice" class="advice"></p>
+      <section class="trader" aria-labelledby="traderTitle">
+        <h3 id="traderTitle">A trader stops by</h3>
+        <div id="ware-rifle" class="ware">
+          <p>Rifle with a scope<br /><span class="quiet">Reaches 150 m, but everything within 300 m runs. 10 cartridges.</span></p>
+          <button id="buy-rifle" class="secondary" type="button"></button>
+        </div>
+        <div id="ware-cartridges" class="ware" hidden>
+          <p>10 cartridges<br /><span id="cartridgesHave" class="quiet"></span></p>
+          <button id="buy-cartridges" class="secondary" type="button"></button>
+        </div>
+      </section>
       <button id="rise" class="primary" type="button">Go back out</button>
     </dialog>
 

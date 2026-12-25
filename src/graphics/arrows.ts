@@ -14,12 +14,12 @@ export class Arrows {
 
   update(arrows: readonly Arrow[]): void {
     for (const [arrow, mesh] of this.shown) {
-      if (arrows.includes(arrow) && arrow.state !== 'inside') continue;
+      if (arrows.includes(arrow) && arrow.state !== 'inside' && !arrow.bullet) continue;
       this.group.remove(mesh);
       this.shown.delete(arrow);
     }
     for (const a of arrows) {
-      if (a.state === 'inside') continue;
+      if (a.state === 'inside' || a.bullet) continue;
       let mesh = this.shown.get(a);
       if (!mesh) {
         mesh = this.model.clone();

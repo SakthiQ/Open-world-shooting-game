@@ -20,6 +20,7 @@ import { Marks } from './marks';
 import type { Models } from './models';
 import { Pollen } from './pollen';
 import { makeScenery } from './scenery';
+import { RifleHands } from './rifleHands';
 import { Sky } from './sky';
 import { Woods } from './woods';
 
@@ -29,6 +30,8 @@ const wideView = 65;
 const closeView = 17;
 const aimingView = 54;
 const closeAimingView = 34;
+/** Through the scope, about nine times closer. */
+const scopeView = 8;
 
 export class View {
   readonly renderer: WebGLRenderer;
@@ -41,6 +44,9 @@ export class View {
   readonly daylight = new Daylight();
   private readonly scene = new Scene();
   private readonly hands: Hands;
+  private readonly rifle: RifleHands;
+  private weapon: World['weapon'] = 'bow';
+  private seen: World['happenings'] | undefined;
   private readonly arrows: Arrows;
   private readonly camp: Camp;
   private readonly woods = new Woods();
@@ -68,7 +74,8 @@ export class View {
     this.arrows = new Arrows(models.hunter.getObjectByName('arrow')!.clone());
     this.camp = new Camp(calm);
     this.hands = new Hands(models.hunter, calm);
-    this.camera.add(this.hands.group);
+    this.rifle = new RifleHands(models.rifle, calm);
+    this.camera.add(this.hands.group, this.rifle.group);
     this.sky = new Sky(this.daylight);
     this.grass = new Grass(makeMaps(), this.daylight);
     this.pollen = new Pollen(this.daylight);
@@ -119,7 +126,8 @@ export class View {
     this.camera.position.set(hunter.x, groundAt(hunter.x, hunter.z) + this.eye + bob, hunter.z);
     this.camera.rotation.set(gaze.pitch, gaze.yaw, 0, 'YXZ');
     const aiming = world.bow.draw > 0.15;
-    const angle = aiming ? (gaze.closer ? closeAimingView : aimingView) : gaze.closer ? closeView : wideView;
+    const scoped = world.mode === 'hunt' && world.weapon === 'rifle' && gaze.closer;
+    const angle = scoped ? scopeView : aiming ? (gaze.closer ? closeAimingView : aimingView) : gaze.closer ? closeView : wideView;
     if (Math.abs(this.camera.fov - angle) > 0.05) {
       this.camera.fov += (angle - this.camera.fov) * (this.calm ? 1 : 1 - Math.exp(-seconds * 12));
       this.camera.updateProjectionMatrix();
@@ -148,7 +156,13 @@ export class View {
     this.arrows.update(world.arrows);
     this.camp.update(seconds, wind, light.horizon, light.darkness);
     // Out of the way while looking closer.
-    this.hands.group.visible = hunting && (aiming || !gaze.closer);
+    if (this.weapon !== world.weapon) { this.weapon = world.weapon; this.rifle.takeOut(); }
+    // While paused, the last moment stays as it was, and must not fire again.
+    if (this.seen !== world.happenings && world.happenings.some((h) => h.what === 'fired')) this.rifle.fire();
+    this.seen = world.happenings;
+    this.rifle.group.visible = hunting && world.weapon === 'rifle' && !gaze.closer;
+    this.rifle.update(seconds, world.rifle, hunter.speed, hunter.running);
+    this.hands.group.visible = hunting && world.weapon === 'bow' && (aiming || !gaze.closer);
     this.hands.update(seconds, world.bow, hunter.speed);
     this.renderer.render(this.scene, this.camera);
   }

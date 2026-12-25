@@ -12,7 +12,7 @@ A slow, first-person hunting game for the browser, set in a remote valley in 190
 | 0. Setup | An empty scene, online at a link | Done |
 | 1. Stalk test | Sneaking up on one deer that remembers you | Built, play test still to run |
 | 2. One full hunt | Tracking, bow, blood trail and pelt price | Ready to play test |
-| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit, squirrel, skunk, black bear, camp, saving and the forest ready to play test |
+| 3. Finished forest | Five animals, rifle, rain, sound and camp | Started: rabbit, squirrel, skunk, black bear, camp, saving, the forest and the rifle ready to play test |
 | 4. Living valley | Two regions of free hunting. **First public release** | |
 | 5. Making things | Weapon building, home and wagon | |
 | 6. Story | Town, people, four chapters, three endings | |
@@ -44,10 +44,12 @@ The game saves in your browser every 20 seconds, and when you pause, sleep, take
 | W A S D | Walk |
 | C | Crouch or stand |
 | Shift | Run |
-| Z or right mouse | Look closer |
+| Z or right mouse | Look closer, or through the rifle's scope |
 | F | Hold for Tracking Focus |
 | Left mouse or Space | Hold to draw the bow, let go to shoot |
 | X | Lower the bow without shooting |
+| 1 and 2 | Bow or rifle |
+| R | Hold to load the rifle |
 | E | Pick up an arrow, or hold to take a pelt, or to sleep beside the shelter |
 | B | Stand still and hold to use a bandage |
 | Esc | Pause |

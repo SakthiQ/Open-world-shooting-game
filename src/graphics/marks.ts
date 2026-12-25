@@ -212,7 +212,7 @@ export class Marks {
       }
     }
     for (const a of arrows) {
-      if (a.state !== 'stuck' || n >= most) continue;
+      if (a.state !== 'stuck' || a.bullet || n >= most) continue;
       this.place(n, a.x, a.z, 0, 0.7, grassAt(a.x, a.z) * 0.6 + 0.1);
       this.paint(n++, 'arrow', 1, plain, this.colour.copy(plain));
     }

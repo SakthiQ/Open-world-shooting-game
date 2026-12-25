@@ -10,14 +10,22 @@ const named: Record<Organ, string> = {
 };
 
 /** Stars for the pelt, with the reason in words. A finishing shot is not counted. */
-export function rate(hits: readonly Organ[]): { stars: Stars; why: string } {
-  const clean = hits.some(vital);
+export function rate(hits: readonly Organ[], { shot = false, tooStrong = 0 } = {}): { stars: Stars; why: string } {
+  const { stars, why } = clean(hits, shot ? 'shot' : 'arrow');
+  const lost = tooStrong < tuning.pelt.tooStrongBy ? 0 : tooStrong === tuning.pelt.tooStrongBy ? 1 : 2;
+  if (lost === 0) return { stars, why };
+  return { stars: Math.max(1, stars - lost) as Stars, why: `${why} The rifle is too strong for an animal this small, and tore the pelt.` };
+}
+
+function clean(hits: readonly Organ[], one: 'shot' | 'arrow'): { stars: Stars; why: string } {
+  const inside = hits.some(vital);
   const [first] = hits;
-  if (hits.length === 1 && clean) return { stars: 3, why: `One clean arrow through ${named[first!]}.` };
-  if (hits.length === 1 && first !== 'muscle') return { stars: 2, why: `One arrow, but it hit ${named[first!]} instead of the heart or lungs.` };
-  if (hits.length === 2 && clean) return { stars: 2, why: 'It took a second arrow, which cost the pelt a star.' };
-  if (hits.length === 1) return { stars: 1, why: 'The only arrow hit muscle, which tore the hide.' };
-  return { stars: 1, why: clean ? `${hits.length} arrows left too many holes.` : 'None of the arrows reached the heart or lungs.' };
+  const One = one === 'shot' ? 'One shot' : 'One arrow';
+  if (hits.length === 1 && inside) return { stars: 3, why: `One clean ${one} through ${named[first!]}.` };
+  if (hits.length === 1 && first !== 'muscle') return { stars: 2, why: `${One}, but it hit ${named[first!]} instead of the heart or lungs.` };
+  if (hits.length === 2 && inside) return { stars: 2, why: `It took a second ${one}, which cost the pelt a star.` };
+  if (hits.length === 1) return { stars: 1, why: `The only ${one} hit muscle, which tore the hide.` };
+  return { stars: 1, why: inside ? `${hits.length} ${one}s left too many holes.` : `None of the ${one}s reached the heart or lungs.` };
 }
 
 /** Fresh pelts are worth most. */

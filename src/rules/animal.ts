@@ -54,7 +54,7 @@ export abstract class Animal {
   /** Where it hides from trouble. */
   covers: readonly Point[] = thickets;
   /** The hunt for this one animal, kept by the world. */
-  hunt: { sinceHit?: number; lost: boolean; diedAt?: number; taken: boolean } = { lost: false, taken: false };
+  hunt: { sinceHit?: number; lost: boolean; diedAt?: number; taken: boolean; /** The strongest weapon that hit it, and whether that was the rifle. */ power?: number; shot?: boolean } = { lost: false, taken: false };
 
   private readonly ways: Species['ways'];
   private breathIn = 0;
@@ -158,6 +158,16 @@ export abstract class Animal {
     if (this.life !== 'well' || this.mood === 'fleeing') return;
     this.awareness = Math.max(this.awareness, this.ways.alarmedAt + 5);
     this.attention = { x: at.x, z: at.z };
+  }
+
+  /** A gunshot. Close by, everything runs. Further off, it only looks up. */
+  hearShot(at: Point, gain: number): void {
+    if (this.life === 'dead' || this.life === 'down') return;
+    this.attention = { x: at.x, z: at.z };
+    this.panic += gain;
+    if (this.life === 'hurt' || this.mood === 'fleeing') return;
+    this.blame.sound += gain;
+    this.awareness = Math.min(100, this.awareness + gain);
   }
 
   /** Another animal's warning makes it look up. True if it had not noticed anything until now. */

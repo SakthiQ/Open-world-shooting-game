@@ -15,6 +15,13 @@ export class Pack {
     this.carried = [];
   }
 
+  /** Pays for something with saved money. False if there is not enough. */
+  spend(price: number): boolean {
+    if (this.money < price) return false;
+    this.money = Math.round((this.money - price) * 100) / 100;
+    return true;
+  }
+
   /** Beaten: today's pelts are gone, but never the money. */
   lose(): { pelts: number; worth: number } {
     const lost = { pelts: this.carried.length, worth: this.carriedWorth };

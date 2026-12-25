@@ -6,10 +6,11 @@ import rabbitFile from '../models/rabbit.glb?url';
 import squirrelFile from '../models/squirrel.glb?url';
 import skunkFile from '../models/skunk.glb?url';
 import bearFile from '../models/bear.glb?url';
+import rifleFile from '../models/rifle.glb?url';
 import hunterFile from '../models/hunter.glb?url';
 
-export type Models = Record<Kind | 'hunter', Group>;
-const files: Record<keyof Models, string> = { deer: deerFile, rabbit: rabbitFile, squirrel: squirrelFile, skunk: skunkFile, bear: bearFile, hunter: hunterFile };
+export type Models = Record<Kind | 'hunter' | 'rifle', Group>;
+const files: Record<keyof Models, string> = { deer: deerFile, rabbit: rabbitFile, squirrel: squirrelFile, skunk: skunkFile, bear: bearFile, rifle: rifleFile, hunter: hunterFile };
 
 async function bytes(file: string): Promise<ArrayBuffer> {
   if (!file.startsWith('data:')) {

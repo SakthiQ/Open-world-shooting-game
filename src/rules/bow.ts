@@ -6,7 +6,7 @@ import type { Air } from './senses';
 
 const { bow } = tuning;
 
-export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; state: 'flying' | 'stuck' | 'inside'; age: number; /** Which animal it is inside. */ hit?: Animal }
+export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; state: 'flying' | 'stuck' | 'inside'; age: number; /** Which animal it is inside. */ hit?: Animal; /** Fired from the rifle, so nobody picks it up again. */ bullet?: true }
 
 /** How far up the arrow leaves, so it crosses the aiming point at the sighted distance. */
 export const sightLift = Math.atan((bow.gravity * bow.sightedAt) / (2 * bow.speed ** 2));
@@ -57,7 +57,7 @@ export class Bow {
 export function fly(a: Arrow, seconds: number, wind: Air): void {
   const rx = a.vx - Math.sin(wind.direction) * wind.speed;
   const rz = a.vz - Math.cos(wind.direction) * wind.speed;
-  const slow = bow.drag * Math.hypot(rx, a.vy, rz);
+  const slow = (a.bullet ? tuning.rifle.drag : bow.drag) * Math.hypot(rx, a.vy, rz);
   const vy = a.vy;
   a.vx -= slow * rx * seconds;
   a.vy -= (bow.gravity + slow * a.vy) * seconds;

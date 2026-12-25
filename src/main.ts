@@ -112,6 +112,7 @@ function setOut(): void {
 }
 
 morning.onRise = setOut;
+morning.onBuy = (ware) => { if (world.buy(ware)) remember(); };
 
 result.onKeep = begin;
 
@@ -169,7 +170,8 @@ let swayTime = 0;
 function steadyGaze(seconds: number): Gaze {
   swayTime += seconds;
   const { gaze } = controls;
-  const amount = world.bow.unsteady(world.hunter.moving, world.hunter.crouched);
+  const { moving, crouched } = world.hunter;
+  const amount = world.weapon === 'rifle' ? world.rifle.unsteady(moving, crouched, gaze.closer) : world.bow.unsteady(moving, crouched);
   return {
     yaw: gaze.yaw + amount * (Math.sin(swayTime * 1.31) * 0.7 + Math.sin(swayTime * 2.9 + 1) * 0.3),
     pitch: gaze.pitch + amount * (Math.sin(swayTime * 1.73 + 2) * 0.7 + Math.sin(swayTime * 3.3) * 0.3),
@@ -185,11 +187,13 @@ view.renderer.setAnimationLoop((now) => {
   const seconds = Math.min(real, 0.1);
   const steps = controls.steps();
   const gaze = steadyGaze(seconds);
+  controls.scoped = world.weapon === 'rifle';
   if (controls.active) {
     world.tick(seconds, steps, controls.actions(gaze.yaw, gaze.pitch));
     sound.update(seconds, world, gaze.yaw);
     hud.update(seconds, world, controls, gaze.closer ? animalInView() : undefined, view.marks.showing);
     panel.update(seconds);
+    if (world.happenings.some((h) => h.what === 'fired')) controls.gaze.pitch = Math.min(1.4, controls.gaze.pitch + tuning.rifle.kick * (gaze.closer ? 0.5 : 1));
     if ((unsaved += seconds) > tuning.save.every) remember();
     if (world.happenings.some((h) => h.what === 'harvested') && world.harvest) {
       stop();
@@ -202,12 +206,12 @@ view.renderer.setAnimationLoop((now) => {
       document.exitPointerLock();
       const lost = world.wake();
       remember();
-      morning.beaten(lost, world.pack);
+      morning.beaten(lost, world);
     } else if (world.happenings.some((h) => h.what === 'slept')) {
       stop();
       document.exitPointerLock();
       remember();
-      morning.slept(world.clock.day, world.sold, world.pack);
+      morning.slept(world.clock.day, world.sold, world);
     }
   }
   view.watched = panel.animal;

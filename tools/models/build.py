@@ -804,7 +804,90 @@ def build_hunter():
     export("hunter")
 
 
+# --- The rifle ----------------------------------------------------------------
+# The trigger is at the origin. The barrel points away from the shooter.
+
+def build_rifle():
+    fresh_scene()
+    steel, dark, brass = "#4a4e52", "#2b2e31", "#a98848"
+
+    def wood(name, sections):
+        """A stock shaped from rounded slices: [z, middle y, half width, half height]."""
+        ring = 8
+        verts, faces = [], []
+        for z, y, w, h in sections:
+            for i in range(ring):
+                a = i / ring * math.tau + math.pi / 8
+                verts.append((math.cos(a) * w, y + math.sin(a) * h, z))
+        for r in range(len(sections) - 1):
+            for i in range(ring):
+                a, b = r * ring + i, r * ring + (i + 1) % ring
+                faces += [[a, b, b + ring], [a, b + ring, a + ring]]
+        last = (len(sections) - 1) * ring
+        faces += [[0, i + 1, i] for i in range(1, ring - 1)] + [[last, last + i, last + i + 1] for i in range(1, ring - 1)]
+        thing = make(name, np.array(verts), faces)
+        lift = points(thing)
+        paint(thing, [linear("#7a5030") if q[1] > 0.0 else linear("#653f26") for q in lift])
+        return thing
+
+    pieces = [wood("stock", [(0.36, -0.055, 0.021, 0.064), (0.33, -0.05, 0.022, 0.062), (0.2, -0.032, 0.021, 0.045), (0.09, -0.022, 0.018, 0.026),
+                             (0.04, -0.004, 0.019, 0.024), (0.0, 0.008, 0.022, 0.024), (-0.18, 0.012, 0.022, 0.024), (-0.36, 0.018, 0.018, 0.019), (-0.46, 0.022, 0.012, 0.012)])]
+
+    def rod(name, path, radii, colour, sides=8):
+        thing = tube(name, path, radii, sides)
+        flat(thing, colour)
+        pieces.append(thing)
+
+    rod("butt", [(0, -0.055, 0.358), (0, -0.055, 0.372)], [0.034, 0.034], dark, 6)
+    rod("barrel", [(0, 0.04, 0.02), (0, 0.04, -0.2), (0, 0.04, -0.4), (0, 0.04, -0.82)], [0.0155, 0.0145, 0.0095, 0.0075], steel)
+    rod("muzzle", [(0, 0.04, -0.815), (0, 0.04, -0.835)], [0.0095, 0.0095], dark)
+    rod("receiver", [(0, 0.041, 0.07), (0, 0.041, -0.13)], [0.0175, 0.0175], dark)
+    # The scope sits on two rings above the barrel.
+    rod("scope", [(0, 0.088, 0.075), (0, 0.088, 0.03), (0, 0.088, 0.02), (0, 0.088, -0.16), (0, 0.088, -0.18), (0, 0.088, -0.245)], [0.0175, 0.0175, 0.0125, 0.0125, 0.0175, 0.0175], "#33373a", 10)
+    for z in (0.0, -0.12):
+        rod("mount", [(0, 0.052, z), (0, 0.09, z)], [0.008, 0.008], steel, 5)
+        rod("ring", [(0, 0.088, z + 0.008), (0, 0.088, z - 0.008)], [0.0155, 0.0155], brass, 8)
+    rod("knob", [(0, 0.098, -0.07), (0, 0.112, -0.07)], [0.0085, 0.0075], brass, 7)
+    rod("guard", [(0, -0.01, 0.045), (0, -0.04, 0.03), (0, -0.044, 0.0), (0, -0.036, -0.03), (0, -0.01, -0.045)], [0.003] * 5, steel, 4)
+    rod("trigger", [(0, -0.012, 0.004), (0, -0.032, -0.002)], [0.0028, 0.002], brass, 4)
+    body = join(pieces, "rifle")
+
+    pieces = []
+    rod("rodPart", [(0, 0.041, 0.1), (0, 0.041, 0.02)], [0.0105, 0.0105], steel)
+    rod("handle", [(0, 0.041, 0.055), (0.034, 0.026, 0.06), (0.05, 0.006, 0.064)], [0.0055, 0.005, 0.005], steel, 5)
+    rod("ball", [(0.046, 0.012, 0.063), (0.052, 0.003, 0.0645), (0.058, -0.006, 0.066)], [0.005, 0.0115, 0.005], dark, 6)
+    bolt = join(pieces, "bolt")
+
+    # Left hand: the stock rests in the palm, with the fingers wrapped up the far side.
+    palm = [Part((-0.012, -0.03, 0.02), 0.026, (-0.006, -0.03, -0.03), 0.024, "", 0.9, 0.02)]
+    for i in range(4):
+        z = 0.018 - i * 0.022
+        palm += [Part((0.004, -0.03, z), 0.0125, (0.028, -0.012, z), 0.0118, "", 1, 0.008), Part((0.028, -0.012, z), 0.0118, (0.026, 0.012, z), 0.0098, "", 1, 0.006)]
+    palm += [Part((-0.018, -0.024, 0.015), 0.0145, (-0.028, 0.012, -0.01), 0.0115, "", 1, 0.01),
+             Part((-0.014, -0.036, 0.03), 0.029, (-0.03, -0.075, 0.115), 0.03, "", 0.9, 0.02),
+             Part((-0.03, -0.075, 0.115), 0.04, (-0.1, -0.25, 0.46), 0.056, "", 1, 0.008)]
+    left = glove(palm, "rifleLeft", 900)
+    left.location = [float(c) for c in to_blender(np.array([[0, 0.012, -0.27]]))[0]]
+
+    # Right hand: round the wrist of the stock, with one finger at the trigger.
+    grasp = [Part((0.026, -0.018, 0.05), 0.026, (0.024, -0.042, 0.062), 0.026, "", 0.85, 0.02)]
+    for i in range(3):
+        y = -0.03 - i * 0.017
+        grasp += [Part((0.026, y, 0.035), 0.0118, (0.006, y - 0.004, 0.014 + i * 0.006), 0.0112, "", 1, 0.008), Part((0.006, y - 0.004, 0.014 + i * 0.006), 0.0112, (-0.018, y, 0.03 + i * 0.006), 0.0098, "", 1, 0.006)]
+    grasp += [Part((0.026, -0.016, 0.03), 0.011, (0.018, -0.02, -0.004), 0.0095, "", 1, 0.006), Part((0.018, -0.02, -0.004), 0.0095, (0.004, -0.024, -0.007), 0.0085, "", 1, 0.005),
+              Part((0.024, -0.008, 0.058), 0.0135, (-0.008, 0.012, 0.05), 0.0115, "", 1, 0.01),
+              Part((0.026, -0.036, 0.066), 0.028, (0.045, -0.07, 0.15), 0.031, "", 0.9, 0.02),
+              Part((0.045, -0.07, 0.145), 0.04, (0.14, -0.22, 0.48), 0.056, "", 1, 0.008)]
+    right = glove(grasp, "rifleRight", 900)
+
+    material = paint_material()
+    for thing in (body, bolt, left, right):
+        thing.data.materials.clear()
+        thing.data.materials.append(material)
+    export("rifle")
+
+
 if __name__ == "__main__":
-    builders = {"deer": build_deer, "rabbit": build_rabbit, "squirrel": build_squirrel, "skunk": build_skunk, "bear": build_bear, "hunter": build_hunter}
+    builders = {"deer": build_deer, "rabbit": build_rabbit, "squirrel": build_squirrel, "skunk": build_skunk, "bear": build_bear, "hunter": build_hunter, "rifle": build_rifle}
     for model in sys.argv[1:] or builders:
         builders[model]()
