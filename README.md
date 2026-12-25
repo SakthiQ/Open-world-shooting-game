@@ -2,40 +2,41 @@
 
 A slow, first-person hunting game for the browser, set in a remote valley in 1908. You read tracks, wind and weather, and the animals remember you.
 
-- [Game design](docs/GAME_DESIGN.md): what the game is, with every rule and number
-- [Build plan](docs/BUILD_PLAN.md): the order it is built in, and when each stage is finished
+![A whitetail deer grazing in the meadow, with the player's bow in view](docs/images/deer.jpg)
 
-## Stages
+| Camp at sunrise | The forest |
+| --- | --- |
+| ![A shelter and a small fire in tall grass](docs/images/camp.jpg) | ![A deer in a glade among tall pines](docs/images/forest.jpg) |
 
-| Stage | What you can play | Status |
-| --- | --- | --- |
-| 0. Setup | An empty scene, online at a link | Done |
-| 1. Stalk test | Sneaking up on one deer that remembers you | Built, play test still to run |
-| 2. One full hunt | Tracking, bow, blood trail and pelt price | Ready to play test |
-| 3. Finished forest | Five animals, rifle, rain, sound and camp | Built, play test still to run |
-| 4. Living valley | Two regions of free hunting. **First public release** | |
-| 5. Making things | Weapon building, home and wagon | |
-| 6. Story | Town, people, four chapters, three endings | |
-| 7. Strange tiers | Legendary, God, Ghost and other Extinct animals | |
+## What you can do now
 
-## Run it
+- **Track** animals by their prints, droppings and blood, which fade with time and wash away in rain.
+- **Stalk** them. They see, hear and smell you, so crouch, use cover and keep the wind in your face.
+- **Shoot** a wooden bow, or save up for a scoped rifle. Where you hit decides how far the animal runs and what the pelt is worth.
+- **Survive** a skunk's spray and a bear's charge, with 100 health and a few bandages.
+- **Camp** at night, sell your pelts to the trader who comes each morning, and carry on the next day. The hunt saves itself.
+- **Explore** an open meadow and a pine forest, through sun, mist, rain and night.
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+## The animals
 
-```
-npm install
-npm run dev
-```
+| Animal | How many | What to know | Pelt, before stars and size |
+| --- | --- | --- | --- |
+| Whitetail deer | 2 | Remembers where you scared it, and changes its habits | $5 |
+| Black bear | 3, and a cub | Warns, bluffs, then charges. Stand still or back away slowly, and never run. The old one in the west remembers you | $10 |
+| Rabbit | 6 | Freezes, then bolts in zigzags to tall grass | $0.50 |
+| Squirrel | 9 | Runs up its pine and scolds, which alerts animals nearby | $0.30 |
+| Skunk | 4 | Stamps, lifts its tail, then sprays. Animals smell you from much farther away for 4 minutes | $0.60 |
 
-Then open the address it prints. `npm test` checks the rules, and `npm run build` makes the version that goes online.
+The cub cannot be hunted. Elk and wolves come next, in stage 4.
 
-## Play it offline
+## Your first hunt
 
-`npm run offline` packs the whole game into one file, `offline/Wilderness-Trail.html`. Double-click it to play. It needs no internet, no install and no other files, so you can copy it to a USB stick or send it to a friend.
-
-## Your hunt is saved
-
-The game saves in your browser every 20 seconds, and when you pause, sleep, take a pelt or close the tab. The save stays in that one browser on that one computer. Clearing the browser's data erases it, and the offline file keeps its own. **New game** in the pause menu starts over.
+1. Look near the creek, on patches of short grass or under old bare pines.
+2. Hold **F** to light up tracks nearby, and follow the freshest.
+3. Crouch with **C** and come from downwind. The arrow at the bottom left shows the wind.
+4. Get within 30 m of a deer, or 12 m of anything small. Aim just behind the front leg.
+5. Read the blood. Bright with bubbles means the lungs, so it is close. Dark and steady means the liver, so wait before you follow.
+6. Hold **E** to take the pelt, then carry it back to camp and sleep to sell it.
 
 ## Controls
 
@@ -55,19 +56,84 @@ The game saves in your browser every 20 seconds, and when you pause, sleep, take
 | Esc | Pause |
 | T | Test panel: what an animal senses and remembers, with buttons to pick one and stand near it. **Keep this from play testers, because it gives the secret away** |
 
+**Stalk test** in the menu is a shorter game: get within 10 m of one deer, with no weapon.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```
+npm install
+npm run dev
+```
+
+Then open the address it prints. `npm test` checks the rules, and `npm run build` makes the version that goes online.
+
+If it feels slow, choose **Low** graphics in the menu. The number at the top right is the frame rate, and 60 is the target.
+
+## Play it offline
+
+`npm run offline` packs the whole game into one file, `offline/Wilderness-Trail.html`. Double-click it to play. It needs no internet, no install and no other files, so you can copy it to a USB stick or send it to a friend.
+
+## Your hunt is saved
+
+The game saves in your browser every 20 seconds, and when you pause, sleep, take a pelt or close the tab. The save stays in that one browser on that one computer. Clearing the browser's data erases it, and the offline file keeps its own. **New game** in the pause menu starts over.
+
+## Stages
+
+| Stage | What you can play | Status |
+| --- | --- | --- |
+| 0. Setup | The project, its tests and automatic checks | Done |
+| 1. Stalk test | Sneaking up on one deer that remembers you | Built, play test still to run |
+| 2. One full hunt | Tracking, bow, blood trail and pelt price | Built, play test still to run |
+| 3. Finished forest | Five animals, rifle, rain, sound and camp | Built, play test still to run |
+| 4. Living valley | Two regions of free hunting. **First public release** | Next |
+| 5. Making things | Weapon building, home and wagon | |
+| 6. Story | Town, people, four chapters, three endings | |
+| 7. Strange tiers | Legendary, God, Ghost and other Extinct animals | |
+
+- [Game design](docs/GAME_DESIGN.md): what the game is, with every rule and number
+- [Build plan](docs/BUILD_PLAN.md): the order it is built in, and when each stage is finished
+
 ## Where things are
+
+Made with [Three.js](https://threejs.org), TypeScript, Vite and Blender.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/rules` | How animals sense, move and remember. No graphics, so it can be tested quickly. `animal.ts` holds what every animal shares, `species.ts` lists the kinds, and `deer.ts`, `rabbit.ts`, `squirrel.ts`, `skunk.ts` and `bear.ts` hold what is special to each. `roamer.ts` is the daily round that the deer and bears share, `weather.ts` decides the rain and mist, `quiet.ts` decides when the birds stop singing, `health.ts` is your health, `pack.ts` is your money and pelts, `forest.ts` lays out the forest, `residents.ts` decides which animal lives where, and `save.ts` turns a hunt into text and back |
+| `src/rules` | How everything behaves. No graphics, so it can be tested quickly |
 | `src/graphics` | Everything drawn in 3D |
-| `src/settings` | `tuning.ts`, the one file with every number to adjust |
-| `src/sound` | Sound, all made by the game itself, with no sound files. `voices.ts` holds the birds, owl, frogs, crickets and thunder |
+| `src/settings` | `tuning.ts`, with almost every number to adjust |
+| `src/sound` | Sound, all made by the game itself, with no sound files |
 | `src/ui` | Menus and on-screen information |
 | `src/models` | Models exported from Blender as `.glb` |
 | `models` | The same models as `.blend` files, to open in Blender |
 | `tools/models` | The script that builds the models |
 | `tests` | Automatic checks, run on every pull request |
+| `docs` | The game design, the build plan and the pictures on this page |
+
+<details>
+<summary>What each file in <code>src/rules</code> does</summary>
+
+| File | What it decides |
+| --- | --- |
+| `world.ts` | Joins everything together and moves time forward |
+| `animal.ts`, `species.ts` | What every animal shares, and the list of kinds |
+| `deer.ts`, `bear.ts`, `rabbit.ts`, `squirrel.ts`, `skunk.ts` | What is special to each animal |
+| `roamer.ts`, `hopper.ts` | The daily round that deer and bears share, and the hopping that rabbits and squirrels share |
+| `senses.ts`, `memory.ts` | What animals notice, and what they remember |
+| `residents.ts` | Which animal lives where |
+| `meadow.ts`, `forest.ts` | The shape of the land |
+| `weather.ts`, `wind.ts`, `clock.ts` | Rain and mist, wind, and the time of day |
+| `quiet.ts` | When the birds stop singing |
+| `signs.ts`, `focus.ts` | Tracks and blood, and Tracking Focus |
+| `bow.ts`, `rifle.ts`, `body.ts` | The weapons, and where a shot hits |
+| `pelt.ts`, `pack.ts` | Pelt stars and prices, and your money and pelts |
+| `hunter.ts`, `health.ts` | How you move and how much noise you make, and your health and bandages |
+| `save.ts` | Saving and opening a hunt |
+| `maths.ts` | Small sums and repeatable random numbers |
+
+</details>
 
 ## Change a model
 
@@ -75,4 +141,4 @@ Open a file from `models` in Blender, edit it, and export it over the matching f
 
 ## Put it online
 
-Turn on GitHub Pages once, in **Settings > Pages > Source > GitHub Actions**. After that, every merge to `main` updates the game at `https://sakthiq.github.io/Open-world-shooting-game/`.
+The game is not online yet. To publish it, turn on GitHub Pages once, in **Settings > Pages > Source > GitHub Actions**. Anyone with the link can then play. After that, every merge to `main` updates the game at `https://sakthiq.github.io/Open-world-shooting-game/`.
