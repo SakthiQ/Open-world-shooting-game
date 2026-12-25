@@ -47,7 +47,7 @@ export class Bear extends Roamer {
   private truce = 0;
   private lastSeen: Point | undefined;
 
-  constructor(kind: 'old' | 'mother', random: () => number) {
+  constructor(kind: keyof typeof bearSpots, random: () => number) {
     const spots = bearSpots[kind];
     const [least, most]: readonly [number, number] = kind === 'old' ? ways.sizes : ways.motherSizes;
     super(species.bear, spots[0]!, random, mix(least, most, random()), { day, spots, ways });

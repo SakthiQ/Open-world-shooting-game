@@ -22,7 +22,7 @@ export interface Saved {
 }
 
 /** Things every animal gets back when it is made again, or that are kept separately. */
-const remade = new Set(['species', 'ways', 'random', 'home', 'homeNumber', 'routine', 'feeding', 'mother', 'cub', 'around', 'goal', 'sounds']);
+const remade = new Set(['species', 'ways', 'random', 'home', 'homeNumber', 'routine', 'feeding', 'mother', 'cub', 'around', 'covers', 'goal', 'sounds']);
 
 /** Copies everything an object holds, including what other code cannot see. Endless numbers become words, because JSON has none. */
 function copy(value: unknown): unknown {

@@ -63,7 +63,7 @@ describe('where bears live', () => {
     const world = new World(3, 'hunt');
     const bears = world.animals.filter((a): a is Bear => a instanceof Bear);
     const cub = world.animals.find((a): a is Cub => a instanceof Cub)!;
-    expect(bears).toHaveLength(2);
+    expect(bears).toHaveLength(3);
     const seen = bears.map(() => new Set<string>());
     for (let h = 0; h < 24; h += 0.2) {
       world.skip(0.2);

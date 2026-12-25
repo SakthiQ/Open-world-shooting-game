@@ -4,7 +4,7 @@ import type { Presence } from './senses';
 import type { Organ } from './body';
 import { Hopper } from './hopper';
 import { directionTo, distance, mix, turnTowards, type Point } from './maths';
-import { trunkAt, type Tree } from './meadow';
+import { keepInside, trunkAt, type Tree } from './meadow';
 import { species } from './species';
 
 const { squirrel: ways } = tuning;
@@ -176,8 +176,7 @@ export class Squirrel extends Hopper {
   protected override coverFrom(danger: Point): Point {
     const away = directionTo(danger, this);
     const at = { x: this.x + Math.sin(away) * 25, z: this.z + Math.cos(away) * 25 };
-    const out = Math.hypot(at.x, at.z);
-    const edge = tuning.meadow.size / 2 - 15;
-    return out > edge ? { x: (at.x * edge) / out, z: (at.z * edge) / out } : at;
+    keepInside(at, 15);
+    return at;
   }
 }

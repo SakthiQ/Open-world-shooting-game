@@ -1,6 +1,6 @@
 import { tuning } from '../settings/tuning';
 import { Health } from './health';
-import { isTallGrass, keepClear } from './meadow';
+import { brushAt, isTallGrass, keepClear } from './meadow';
 import type { Presence } from './senses';
 
 export interface Steps {
@@ -11,6 +11,7 @@ export interface Steps {
   crouch: boolean;
 }
 
+const { forest } = tuning;
 const { noise, crouchSpeed, walkSpeed, runSpeed } = tuning.hunter;
 
 export class Hunter implements Presence {
@@ -18,11 +19,18 @@ export class Hunter implements Presence {
   moving = false;
   running = false;
   inTallGrass = false;
+  /** On dry brush, where every step is louder. */
+  onBrush = false;
+  /** Seconds a cracked branch can still be heard. */
+  cracking = 0;
+  /** True at the moment a branch cracks. */
+  cracked = false;
   noise: number = noise.still;
   speed = 0;
   readonly health = new Health();
   /** Seconds until the skunk spray has worn off. */
   sprayed = 0;
+  private brushed = 0;
   private vx = 0;
   private vz = 0;
 
@@ -48,6 +56,15 @@ export class Hunter implements Presence {
     this.speed = Math.hypot(this.vx, this.vz);
     this.moving = this.speed > 0.25;
     this.inTallGrass = isTallGrass(this.x, this.z);
-    this.noise = !this.moving ? noise.still : this.crouched ? noise.crouch : this.running ? noise.run : noise.walk;
+    this.onBrush = brushAt(this.x, this.z) > 0.5;
+    const footsteps = this.crouched ? noise.crouch : this.running ? noise.run : noise.walk;
+    this.noise = !this.moving ? noise.still : footsteps * (this.onBrush ? forest.brushNoise : 1);
+
+    // Crouched, you feel for each branch before you put your weight on it.
+    this.cracking = Math.max(0, this.cracking - seconds);
+    this.cracked = false;
+    if (this.onBrush && this.moving && !this.crouched) this.brushed += this.speed * seconds;
+    if (this.brushed >= forest.crackEvery) { this.brushed = 0; this.cracking = forest.crackSeconds; this.cracked = true; }
+    if (this.cracking > 0) this.noise = Math.max(this.noise, forest.crackHeard);
   }
 }

@@ -42,7 +42,7 @@ describe('more than one animal', () => {
     const { world, second } = withTwo();
     const before = world.signs.list.length;
     world.skip(1);
-    const fresh = world.signs.list.slice(before).filter((s): s is Print => s.kind === 'print' && s.by === 'deer');
+    const fresh = world.signs.list.slice(before).filter((s): s is Print => s.kind === 'print' && s.by === 'deer' && s.z < 180);
     const byFirst = fresh.filter((s) => s.size === world.deer.size);
     const bySecond = fresh.filter((s) => s.size === second.size);
     expect(byFirst.length).toBeGreaterThan(0);

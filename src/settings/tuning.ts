@@ -38,7 +38,27 @@ export const tuning = {
     noise: { still: 0, crouch: 8, walk: 25, run: 80 },
   },
 
-  /** Your health. A night's sleep restores all of it. */
+  forest: {
+    /** A circle north of the meadow. They overlap, so you walk from one into the other. */
+    x: 0,
+    z: 310,
+    radius: 160,
+    /** How far north the first trees stand. */
+    begins: 184,
+    pines: 620,
+    firs: 260,
+    logs: 26,
+    rocks: 12,
+    /** Nothing sees through more than this many metres of trees. */
+    seeThrough: 55,
+    /** Dry brush makes every step this much louder. */
+    brushNoise: 2,
+    /** Unless you crouch, a branch cracks each time you cover this many metres of brush, and this is how far and how long it is heard. */
+    crackEvery: 4,
+    crackHeard: 60,
+    crackSeconds: 0.4,
+  },
+
   /** Seconds of play between saves. Pausing, sleeping, taking a pelt and closing the tab save too. */
   save: { every: 20 },
 
@@ -53,6 +73,7 @@ export const tuning = {
     grass: 0.1,
   },
 
+  /** Your health. A night's sleep restores all of it. */
   health: {
     full: 100,
     /** What one bandage restores, how many you set out with, and how long you must stand still to put one on. */

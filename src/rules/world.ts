@@ -17,6 +17,8 @@ import { Wind } from './wind';
 
 const step = 1 / 60;
 const arrowStep = 1 / 480;
+/** While time is skipped, small animals take this many steps in one. Nobody is there to see, and it keeps nights short. */
+const asleepEvery = 3;
 
 /** What the player is doing with their hands and eyes. */
 export interface Actions {
@@ -31,7 +33,7 @@ export interface Actions {
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, bandage: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked';
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
@@ -84,7 +86,7 @@ export class World {
     }
     this.clock = new Clock(mode, mode === 'hunt' ? tuning.clock.startHour - 24 : undefined);
     // The animals have already lived a day here, so there are tracks to find.
-    if (mode === 'hunt' && lived) while (this.clock.total < tuning.clock.startHour) this.advance(1 / 10, false);
+    if (mode === 'hunt' && lived) this.skip(24);
   }
 
   /** The deer is in every mode, and the stalk test is about it alone. */
@@ -101,6 +103,7 @@ export class World {
     while (this.owed >= step && !this.beaten && !this.happenings.some((h) => h.what === 'slept')) {
       this.owed -= step;
       this.hunter.tick(step, steps);
+      if (this.hunter.cracked) this.happenings.push({ what: 'cracked' });
       this.advance(step, true);
       if (this.mode === 'hunt') this.hunt(step, actions);
     }
@@ -164,17 +167,20 @@ export class World {
   /** Jumps ahead for testing. The animals cannot notice the hunter while time is skipped. */
   skip(hours: number): void {
     const until = this.clock.total + hours;
-    while (this.clock.total < until) this.advance(this.mode === 'hunt' ? 1 / 10 : 1 / 20, false);
+    for (let i = 1; this.clock.total < until; i++) this.advance(this.mode === 'hunt' ? 1 / 10 : 1 / 20, false, i % asleepEvery === 0);
   }
 
-  private advance(seconds: number, noticed: boolean): void {
+  private advance(seconds: number, noticed: boolean, everyone = true): void {
     this.clock.tick(seconds);
     this.wind.tick(seconds);
     const around = { hour: this.clock.hour, night: this.clock.isNight, wind: this.wind, hourSeconds: this.clock.hourSeconds };
     for (const animal of this.animals) {
       const { life } = animal;
-      animal.tick(seconds, noticed ? this.hunter : undefined, around);
-      if (this.mode === 'hunt') this.signs.tick(seconds / this.clock.hourSeconds, this.clock.total, animal, animal.random);
+      const small = !noticed && animal.species.sizeClass <= 1;
+      if (small && !everyone) continue;
+      const passed = small ? seconds * asleepEvery : seconds;
+      animal.tick(passed, noticed ? this.hunter : undefined, around);
+      if (this.mode === 'hunt') this.signs.tick(passed / this.clock.hourSeconds, this.clock.total, animal, animal.random);
       if (life !== 'dead' && animal.life === 'dead') this.onDeath(animal);
       for (const sound of animal.sounds) {
         if (noticed) this.calls.push({ from: animal, sound });

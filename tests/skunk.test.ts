@@ -41,7 +41,7 @@ describe('where skunks live', () => {
   test('over a day each one digs in both places and sleeps in its bed', () => {
     const world = new World(3, 'hunt');
     const skunks = world.animals.filter((a): a is Skunk => a instanceof Skunk);
-    expect(skunks).toHaveLength(3);
+    expect(skunks).toHaveLength(4);
     const seen = skunks.map(() => new Set<string>());
     for (let h = 0; h < 24; h += 0.25) {
       world.skip(0.25);
