@@ -18,6 +18,11 @@ export class Health {
     this.wrapping = 0;
   }
 
+  /** Slowly wears you down, but never past the limit, and never to nothing. */
+  weaken(by: number, limit: number): void {
+    if (this.points > limit) this.points = Math.max(limit, this.points - by);
+  }
+
   /** Bandaging takes both hands and a few still seconds. True at the moment one goes on. */
   tick(seconds: number, wrap: boolean): boolean {
     if (!wrap || !this.canWrap) { this.wrapping = Math.max(0, this.wrapping - seconds); return false; }

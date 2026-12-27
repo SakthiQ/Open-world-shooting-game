@@ -203,8 +203,7 @@ let swayTime = 0;
 function steadyGaze(seconds: number): Gaze {
   swayTime += seconds;
   const { gaze } = controls;
-  const { moving, crouched } = world.hunter;
-  const amount = world.weapon === 'rifle' ? world.rifle.unsteady(moving, crouched, gaze.closer) : world.bow.unsteady(moving, crouched);
+  const amount = world.unsteady(gaze.closer);
   return {
     yaw: gaze.yaw + amount * (Math.sin(swayTime * 1.31) * 0.7 + Math.sin(swayTime * 2.9 + 1) * 0.3),
     pitch: gaze.pitch + amount * (Math.sin(swayTime * 1.73 + 2) * 0.7 + Math.sin(swayTime * 3.3) * 0.3),
