@@ -1,6 +1,6 @@
 import { tuning } from '../settings/tuning';
 import type { Animal } from '../rules/animal';
-import type { World } from '../rules/world';
+import type { Event, World } from '../rules/world';
 import type { Cause } from '../rules/memory';
 import { directionTo, distance } from '../rules/maths';
 import { underTrees } from '../rules/forest';
@@ -31,6 +31,20 @@ const bearSays: Record<Stand, string> = {
   charge: 'It is charging. Dash to the side.',
 };
 
+/** Things about food worth saying out loud. */
+const foodSays: Partial<Record<Event, string>> = {
+  hung: 'It will not take long. Do not let it burn.',
+  ready: 'The meat is cooked. Take it down before it burns.',
+  cooked: 'Cooked. Hold G to eat.',
+  burnt: 'The meat burned away. Come back sooner next time.',
+  spoiled: 'Some of your meat went bad',
+  hungry: 'You are hungry. Your aim shakes, and your steps are louder.',
+  starving: 'You are starving, and losing health. Find food.',
+  ate: 'That was good',
+};
+/** The key to eat is only shown once a meal would really help. */
+const offerFoodBelow = 60;
+
 /** The few things worth knowing without looking away from the meadow. */
 export class Hud {
   private readonly root = find<HTMLElement>('#hud');
@@ -40,8 +54,8 @@ export class Hud {
     windName: find('#windName'), posture: find('#posture'), noise: find('#noise'),
     edges: find<HTMLElement>('#edges'), dot: find<HTMLElement>('#dot'),
     sign: find('#sign'), signTitle: find('#signTitle'), signDetail: find('#signDetail'),
-    prompt: find<HTMLElement>('#prompt'), promptKey: find('#promptKey'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
-    hurt: find<HTMLElement>('#hurt'), health: find<HTMLElement>('#health'), healthName: find('#healthName'), healthBar: find<HTMLElement>('#healthBar'), bandages: find('#bandages'), mend: find<HTMLElement>('#mend'),
+    prompt: find<HTMLElement>('#prompt'), promptKey: find<HTMLElement>('#promptKey'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
+    hurt: find<HTMLElement>('#hurt'), health: find<HTMLElement>('#health'), healthName: find('#healthName'), healthBar: find<HTMLElement>('#healthBar'), bandages: find('#bandages'), mend: find<HTMLElement>('#mend'), eat: find<HTMLElement>('#eat'), foodName: find('#foodName'), meals: find('#meals'), foodBar: find<HTMLElement>('#foodBar'),
     kit: find<HTMLElement>('#kit'), stink: find<HTMLElement>('#stink'), stinkFor: find('#stinkFor'), stinkBar: find<HTMLElement>('#stinkBar'), haze: find<HTMLElement>('#haze'), arrows: find('#arrows'), scope: find<HTMLElement>('#scope'), pelts: find<HTMLElement>('#pelts'), focusBar: find<HTMLElement>('#focusBar'),
   };
   private closest = Infinity;
@@ -138,6 +152,8 @@ export class Hud {
       if (what === 'empty') this.toast(world.rifle.spare ? 'Empty. Hold R to load.' : 'You are out of cartridges. The trader sells them each morning.');
       if (what === 'swapped') this.toast(world.weapon === 'rifle' ? 'Rifle' : 'Bow');
       if (what === 'bandaged') this.toast('That feels better');
+      const said = foodSays[what];
+      if (said) this.toast(said);
     }
     this.sting = Math.max(0, this.sting - seconds / 1.2);
     const { health } = hunter;
@@ -145,6 +161,9 @@ export class Hud {
     this.parts.hurt.style.opacity = String(Math.max(this.sting, full < 0.35 ? 0.35 : 0));
     this.parts.healthBar.style.transform = `scaleX(${full})`;
     this.parts.health.classList.toggle('low', full < 0.35);
+
+    this.parts.foodBar.style.transform = `scaleX(${world.food.fed / tuning.food.full})`;
+    this.parts.health.classList.toggle('hungry', world.food.hunger > 0);
 
     const stage = Math.max(0, ...world.animals.map((a) => (a instanceof Skunk ? a.stage : 0)));
     if (stage > this.stage) this.toast(stage === 1 ? 'The skunk is warning you. Back away slowly.' : stage === 2 ? 'Its tail is up. Back away now.' : 'It is about to spray');
@@ -162,7 +181,7 @@ export class Hud {
     const scoped = hunting && world.weapon === 'rifle' && controls.gaze.closer;
     this.parts.scope.hidden = !scoped;
     this.parts.dot.style.opacity = String(world.weapon === 'rifle' ? 0 : Math.min(1, bow.draw * 1.6));
-    this.parts.promptBar.style.transform = `scaleX(${health.wrapping || world.harvesting || world.settling})`;
+    this.parts.promptBar.style.transform = `scaleX(${health.wrapping || world.food.eating || world.harvesting || world.settling || (world.fireJob === 'wait' ? world.food.doneness(world.clock.total) : 0)})`;
     this.parts.focusBar.style.transform = `scaleX(${world.focus.charge})`;
     // Text changes a few times a second, which is quicker than anyone reads.
     this.wait -= seconds;
@@ -213,6 +232,13 @@ export class Hud {
     const wrapping = health.wrapping > 0;
     this.parts.mend.hidden = !health.canWrap || wrapping;
 
+    const { food } = world;
+    const over = food.fire?.meals ?? 0;
+    set(this.parts.foodName, food.hunger > 0 ? `Hungry ${Math.ceil(food.fed)}` : `Food ${Math.ceil(food.fed)}`);
+    set(this.parts.meals, [food.cooked.length && `${food.cooked.length} cooked`, food.raw.length && `${food.raw.length} raw`, over && `${over} on fire`].filter(Boolean).join(', ') || 'No meat');
+    const eating = food.eating > 0;
+    this.parts.eat.hidden = !food.canEat || eating || food.fed > offerFoodBelow;
+
     const beside = world.carcassNearby();
     // Blood is plain to see up close. Everything else needs Tracking Focus.
     const near = signs.nearest(hunter, tuning.signs.readWithin, clock.total);
@@ -229,16 +255,23 @@ export class Hud {
 
     const arrow = world.arrowNearby();
     const page = beside ? undefined : world.story.pageNearby(hunter);
-    this.parts.prompt.hidden = !(wrapping || beside || page || arrow || world.canSleep);
-    set(this.parts.promptKey, wrapping ? 'B' : 'E');
-    set(this.parts.promptText, wrapping ? 'Keep still' : beside ? 'Hold to take the pelt' : page ? 'Read' : arrow ? 'Pick up the arrow' : pack.carried.length ? 'Hold to sleep and sell your pelts' : 'Hold to sleep until dawn');
+    const job = beside || page || arrow ? undefined : world.fireJob;
+    this.parts.prompt.hidden = !(wrapping || eating || beside || page || arrow || job || world.canSleep);
+    set(this.parts.promptKey, wrapping ? 'B' : eating ? 'G' : 'E');
+    // Nothing to press while it cooks.
+    this.parts.promptKey.hidden = job === 'wait' && !wrapping && !eating;
+    const wait = Math.ceil((1 - food.doneness(clock.total)) * tuning.food.cookHours * clock.hourSeconds);
+    set(this.parts.promptText, wrapping || eating ? 'Keep still' : beside ? 'Hold to take the pelt and meat' : page ? 'Read' : arrow ? 'Pick up the arrow' : job === 'hang' ? 'Hang your meat over the fire' : job === 'take' ? 'Take the cooked meat' : job === 'wait' ? `Cooking, ${wait} s left` : pack.carried.length ? 'Hold to sleep and sell your pelts' : 'Hold to sleep until dawn');
 
+    // Cooking comes before the story, but only once there is something to cook.
+    const cook = food.raw.length > 0 && !world.quarry && !beside;
     const { step } = world.story;
     const { title, detail } = goals[step];
     if (bow.draw > 0) this.drew = true;
     this.parts.goalNow.hidden = Boolean(world.quarry);
     set(this.parts.goalNow, title);
     // Once something is hit, following it matters more than the story.
+    if (cook) { set(this.parts.next, job === 'hang' ? 'Press E to hang your meat over the fire.' : food.fire ? 'Your meat is on the fire. Stay close, and take it down in time.' : pack.carried.length ? 'Take your meat and pelts back to camp. Cook by the fire, and sleep to sell the pelts.' : 'Cook your meat over the campfire before it goes bad.'); return; }
     if (!world.quarry && !beside && step !== 'done' && step !== 'hunt') { set(this.parts.next, detail); return; }
     if (step === 'hunt' && !this.drew && !beside && !world.quarry) { set(this.parts.next, 'You have Tom’s bow. Hold the left mouse button to draw it, and let go to shoot.'); return; }
     set(this.parts.next, beside ? '' : !world.quarry && pack.carried.length ? 'Take your pelts back to camp and sleep to sell them, or keep hunting.' : !world.quarry

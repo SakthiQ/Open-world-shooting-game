@@ -54,7 +54,12 @@
       <div id="health" class="hud-health" hidden>
         <p><span id="healthName"></span><span id="bandages" class="quiet"></span></p>
         <div class="focus-bar"><i id="healthBar"></i></div>
-        <p id="mend" class="mend" hidden><kbd>B</kbd> Hold to use a bandage</p>
+        <p class="food"><span id="foodName"></span><span id="meals" class="quiet"></span></p>
+        <div class="focus-bar food-bar"><i id="foodBar"></i></div>
+        <div class="mend">
+          <p id="mend" hidden><kbd>B</kbd> Hold to use a bandage</p>
+          <p id="eat" hidden><kbd>G</kbd> Hold to eat</p>
+        </div>
       </div>
       <div id="kit" class="hud-kit" hidden>
         <p id="arrows"></p>
@@ -108,7 +113,7 @@
       <button id="again-film" class="plain" type="button" hidden>Watch the opening again</button>
       <button id="fresh" class="plain" type="button" hidden>New game</button>
       <div id="sure" class="sure" role="group" aria-labelledby="sureText" hidden>
-        <p id="sureText">Start over? This erases your money, your pelts and everything the animals remember.</p>
+        <p id="sureText">Start over? This erases your money, your pelts, your food and everything the animals remember.</p>
         <div><button id="freshNo" class="secondary" type="button">Keep this hunt</button><button id="freshYes" class="secondary warn" type="button">Erase and start over</button></div>
       </div>
 
@@ -123,8 +128,9 @@
         <div data-hunt><dt><kbd>F</kbd></dt><dd>Hold to track</dd></div>
         <div data-hunt><dt>Left mouse or <kbd>Space</kbd></dt><dd>Hold to draw, let go to shoot</dd></div>
         <div data-hunt><dt><kbd>X</kbd></dt><dd>Lower the bow</dd></div>
-        <div data-hunt><dt><kbd>E</kbd></dt><dd>Pick up or read, or hold to take a pelt or sleep</dd></div>
+        <div data-hunt><dt><kbd>E</kbd></dt><dd>Pick up, read or cook, or hold to take a pelt or sleep</dd></div>
         <div data-hunt><dt><kbd>B</kbd></dt><dd>Stand still and hold to bandage</dd></div>
+        <div data-hunt><dt><kbd>G</kbd></dt><dd>Stand still and hold to eat</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
       </dl>
 
@@ -135,6 +141,16 @@
           <div><dt>Bright, with bubbles</dt><dd>Lungs. A short trail.</dd></div>
           <div><dt>Dark, steady drops</dt><dd>Liver. Wait before you follow, or it runs again.</dd></div>
           <div><dt>Thin, far apart</dt><dd>Muscle. It will probably live.</dd></div>
+        </dl>
+      </details>
+
+      <details class="blood" data-hunt>
+        <summary>Food and cooking</summary>
+        <dl>
+          <div><dt>Getting meat</dt><dd>It comes with the pelt. A clean shot saves the most.</dd></div>
+          <div><dt>Cooking</dt><dd>Press E beside your campfire to hang it up. Take it down before it burns.</dd></div>
+          <div><dt>Eating</dt><dd>Three meals last about a day and a night.</dd></div>
+          <div><dt>Going hungry</dt><dd>Your aim shakes and your steps are louder.</dd></div>
         </dl>
       </details>
 
@@ -172,6 +188,7 @@
         <tbody id="worth"></tbody>
         <tfoot><tr><th scope="row">This pelt</th><td id="pays"></td></tr></tfoot>
       </table>
+      <p id="meat" class="advice"></p>
       <p id="earned" class="advice"></p>
       <button id="keep" class="primary" type="button">Keep hunting</button>
     </dialog>
@@ -180,7 +197,7 @@
       <h2 id="morningTitle"></h2>
       <p id="morningStory" class="goal"></p>
       <table class="worth">
-        <tbody><tr><th id="peltsWere" scope="row"></th><td id="lostPelts"></td></tr></tbody>
+        <tbody><tr><th id="peltsWere" scope="row"></th><td id="lostPelts"></td></tr><tr><th id="mealsWere" scope="row"></th><td id="mealsLeft"></td></tr></tbody>
         <tfoot><tr><th scope="row">Money saved</th><td id="savedMoney"></td></tr></tfoot>
       </table>
       <p id="morningAdvice" class="advice"></p>

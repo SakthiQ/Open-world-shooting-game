@@ -31,6 +31,7 @@ export class Sound {
   private walked = 0;
   private nextBird = 3;
   private nextCrackle = 0;
+  private nextChew = 0.35;
   private nextNight = 4;
   private nextThunder = 12;
   private water!: { gain: GainNode; pan: StereoPannerNode };
@@ -170,12 +171,21 @@ export class Sound {
       else if (what === 'pickedUp') this.burst(0.1, 2600, 0.06);
       else if (what === 'bone') this.burst(near * 0.6, 1500, 0.05, side);
       else if (what === 'bandaged') this.burst(0.14, 1900, 0.3);
+      else if (what === 'hung') for (let i = 0; i < 5; i++) this.burst(0.16 - i * 0.02, 4200 + i * 500, 0.22, 0, i * 0.11);
+      else if (what === 'cooked') { this.burst(0.14, 3600, 0.18); this.burst(0.12, 700, 0.07, 0, 0.12); }
+      else if (what === 'hungry' || what === 'starving') this.rumble();
     }
+
+    // Two soft crunches for every bite.
+    this.nextChew = world.food.eating > 0 ? this.nextChew - seconds : 0.35;
+    if (this.nextChew <= 0) { this.nextChew = 0.4; this.burst(0.13, 620, 0.07); this.burst(0.08, 1700, 0.05, 0, 0.05); }
 
     this.nextCrackle -= seconds;
     const warm = clamp(1 - distance(hunter, camp.fire) / 25, 0, 1) ** 2;
     if (this.nextCrackle <= 0) {
       this.nextCrackle = 0.04 + Math.random() ** 2 * 0.5;
+      // Fat spits as it drips into the fire.
+      if (warm > 0.3 && world.food.fire) this.burst(warm * 0.07, 5200, 0.16 + Math.random() * 0.2, Math.sin(turn(directionTo(hunter, camp.fire), facing)));
       if (warm > 0) this.burst(warm * (0.05 + Math.random() * 0.12), 1500 + Math.random() * 2500, 0.03, Math.sin(turn(directionTo(hunter, camp.fire), facing)));
     }
 
@@ -254,6 +264,22 @@ export class Sound {
     voice.connect(throat).connect(gain).connect(pan).connect(this.master);
     for (const part of [voice, shake]) { part.start(at); part.stop(at + length + 0.05); }
     this.burst(loud * 0.5, 480, length * 0.8, side);
+  }
+
+  /** An empty stomach: a low note that wobbles up and down. */
+  private rumble(): void {
+    const c = this.context!;
+    const at = c.currentTime + 0.012;
+    const belly = c.createOscillator();
+    belly.type = 'triangle';
+    belly.frequency.setValueAtTime(92, at);
+    for (const [after, tone] of [[0.2, 128], [0.45, 84], [0.7, 118], [1.05, 70]] as const) belly.frequency.linearRampToValueAtTime(tone, at + after);
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0, at);
+    for (const [after, loud] of [[0.1, 0.17], [0.42, 0.05], [0.65, 0.14], [1.1, 0]] as const) gain.gain.linearRampToValueAtTime(loud, at + after);
+    belly.connect(gain).connect(this.master);
+    belly.start(at);
+    belly.stop(at + 1.15);
   }
 
   /** A crack, a boom that rolls back off the hills, and then the bolt being worked. */

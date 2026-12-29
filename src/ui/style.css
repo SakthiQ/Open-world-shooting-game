@@ -385,7 +385,12 @@ kbd {
 .hud-health .focus-bar { height: 8px; border-radius: 4px; }
 .hud-health .focus-bar i { background: #a9c284; transform-origin: left; }
 .hud-health.low .focus-bar i { background: #e8694a; }
-.mend { position: absolute; right: 0; bottom: calc(100% + var(--s2)); white-space: nowrap; }
+/* Hunger sits under health, and both only change colour when they need you. */
+.hud-health .food { display: flex; justify-content: space-between; align-items: baseline; margin-top: var(--s3); }
+.hud-health .food-bar i { background: #d9b878; }
+.hud-health.low .food-bar i { background: #d9b878; }
+.hud-health.hungry .food-bar i { background: #e8694a; }
+.mend { position: absolute; right: 0; bottom: calc(100% + var(--s2)); display: grid; justify-items: end; gap: var(--s1); white-space: nowrap; }
 .mend kbd { text-shadow: none; }
 .hud-kit { top: 56px; right: var(--s6); width: 132px; text-align: right; line-height: 1.25; }
 .focus-bar { height: 6px; margin-top: 6px; border-radius: 3px; background: #0f130d80; box-shadow: 0 0 0 1px #f4eedd40; overflow: hidden; }

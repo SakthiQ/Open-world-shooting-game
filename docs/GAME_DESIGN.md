@@ -364,7 +364,27 @@ Nothing sees through more than 55 metres of trees, so stalks start close. It is 
 
 Your camp is a pine-branch shelter and a fire, south-east in the meadow. You start there, and wake there after sleeping or being beaten. The screen always shows how far away it is, and in which direction.
 
-Hold the use key beside the shelter to sleep until 5:30. Your pelts are sold, your health is full, and you have at least 10 arrows and 3 bandages. You cannot sleep with an angry bear within 60 metres. Pelts are lost if you are beaten before you get them back to camp.
+Hold the use key beside the shelter to sleep until 5:30. Your pelts are sold, your health is full, and you have at least 10 arrows and 3 bandages. You cannot sleep with an angry bear within 60 metres. Pelts and food are lost if you are beaten. Food is not sold, so you keep it when you sleep.
+
+### Meat, hunger and cooking
+
+Meat comes with the pelt. You hang it over the campfire, wait, take it down, and eat it wherever you like. Hunger makes hunting harder, but it never kills you.
+
+| Rule | Number |
+| --- | --- |
+| Meals from one of the usual size | Bear 14, deer 9, rabbit 2, squirrel 1, skunk 1. Bigger animals give more |
+| Meat still good after 3, 2 or 1 stars | 100%, 75%, 50%, and never less than one meal |
+| Food at the start | 80 of 100 |
+| Used in a game hour | 4 awake, 2 asleep |
+| One cooked meal | Gives back 25, after standing still for 2.5 seconds |
+| Hungry | Below 40. The effects grow until nothing is left |
+| With nothing left | Aim wanders 2.2 times as far, steps are heard from 1.5 times as far, and health falls by 10 an hour, but never below 40 |
+| You can carry | 12 meals, counting any on the fire |
+| Over the fire | 4 meals at a time. Cooked after 0.3 game hours (36 seconds), burned away after 2 (4 minutes) |
+| Keeps for | Raw, 24 game hours from the animal's death. Cooked, 72 from the fire |
+| If a bear beats you | All meat is lost, but you wake with at least 40 food |
+
+Meat left behind does nothing yet. Later it will draw crows and bears.
 
 The same meadow carries on overnight. Animals keep their memories, and wounds they were going to survive are mended. Any animal that died, or was dying, is replaced by a new one that has never met you. This stands in for the seasons and herds of the living valley.
 
@@ -681,4 +701,4 @@ The full design is too large to build at once. Each stage below is playable, so 
 
 - [ ] Is Wren a fixed character, or can players create their own?
 - [ ] Can players shoot people, or does the game stay about animals only? This draft assumes animals only.
-- [ ] How harsh is survival: gentle reminders, or real danger from cold and hunger?
+- [x] How harsh is survival? Hunger makes hunting harder, but never kills you. Cold will follow the same rule.

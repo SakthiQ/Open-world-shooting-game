@@ -166,6 +166,17 @@ describe('cooking', () => {
     expect([food.cooked.length, food.fire]).toEqual([numbers.fireHolds, undefined]);
   });
 
+  test('one press does one job, however long it is held', () => {
+    const world = alone(byFire);
+    world.food.add(6, 1, 3, world.clock.total, world.clock.total);
+    const held = play(world, hours(world, numbers.cookHours) + 2, { use: true });
+    expect(held).toEqual(['hung', 'ready']);
+    play(world, 0.1);
+    expect(play(world, 1, { use: true })).toEqual(['cooked']);
+    play(world, 0.1);
+    expect(play(world, 1, { use: true })).toEqual(['hung']);
+  });
+
   test('burns if you forget it', () => {
     const food = new Food();
     food.add(2, 1, 3, 0, 0);

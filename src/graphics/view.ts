@@ -10,6 +10,7 @@ import type { Animal } from '../rules/animal';
 import type { World } from '../rules/world';
 import { Arrows } from './arrows';
 import { Camp } from './camp';
+import { Eating } from './eating';
 import { Clouds } from './clouds';
 import { Daylight } from './daylight';
 import type { Frame } from './film';
@@ -55,6 +56,7 @@ export class View {
   private seen: World['happenings'] | undefined;
   private readonly arrows: Arrows;
   private readonly camp: Camp;
+  private readonly eating: Eating;
   private readonly papers: Papers;
   private readonly people = { wren: new Person(wrenLook), stranger: new Person(strangerLook) };
   private readonly woods = new Woods();
@@ -88,9 +90,11 @@ export class View {
     this.arrows = new Arrows(models.hunter.getObjectByName('arrow')!.clone());
     this.camp = new Camp(calm);
     this.papers = new Papers(calm);
+    // Borrows a copy of the hand before the bow takes the real one.
+    this.eating = new Eating(models.hunter, calm);
     this.hands = new Hands(models.hunter, calm);
     this.rifle = new RifleHands(models.rifle, calm);
-    this.camera.add(this.hands.group, this.rifle.group);
+    this.camera.add(this.hands.group, this.rifle.group, this.eating.group);
     this.sky = new Sky(this.daylight);
     this.grass = new Grass(makeMaps(), this.daylight);
     this.pollen = new Pollen(this.daylight);
@@ -200,7 +204,7 @@ export class View {
     this.marks.plain.visible = hunting;
     this.marks.update(seconds, world, light);
     this.arrows.update(world.arrows);
-    this.camp.update(seconds, wind, light.horizon, light.darkness, rain);
+    this.camp.update(seconds, wind, light.horizon, light.darkness, rain, world.food, world.clock.total);
     // Out of the way while looking closer.
     if (this.weapon !== world.weapon) { this.weapon = world.weapon; this.rifle.takeOut(); }
     // While paused, the last moment stays as it was, and must not fire again.
@@ -210,6 +214,8 @@ export class View {
     this.rifle.update(seconds, world.rifle, hunter.speed, hunter.running);
     this.hands.group.visible = hunting && world.weapon === 'bow' && (aiming || !gaze.closer);
     this.hands.update(seconds, world.bow, hunter.speed, this.camera.aspect);
+    this.eating.update(seconds, hunting ? world.food.eating : 0);
+    for (const held of [this.hands.group, this.rifle.group]) held.position.y -= this.eating.up * 0.55;
     this.renderer.render(this.scene, this.camera);
   }
 }

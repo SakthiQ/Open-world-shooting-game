@@ -91,6 +91,8 @@ export class World {
   beaten = false;
   /** How many nights you have slept through. */
   nights = 0;
+  /** The key is still down from the last job at the fire. */
+  private tended = false;
   private owed = 0;
   private readonly random: () => number;
 
@@ -328,9 +330,11 @@ export class World {
     } else {
       this.harvesting = Math.max(0, this.harvesting - seconds * 3);
       if (actions.use) this.pickUp();
-      if (actions.use && this.atFire) {
+      if (!actions.use) this.tended = false;
+      // One press, one job. Taking meat down never hangs up the next piece by itself.
+      if (actions.use && this.atFire && !this.tended) {
         const did = this.food.tend(this.clock.total);
-        if (did) this.happenings.push({ what: did });
+        if (did) { this.tended = true; this.happenings.push({ what: did }); }
       }
     }
 

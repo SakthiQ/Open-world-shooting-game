@@ -99,7 +99,7 @@ export class Menu {
       : mode === 'hunt' ? 'October 1908. Your brother Tom vanished in this valley. Find his trail, and hunt to stay alive.'
         : 'A small test with no story and no bow. Get within 10 metres of the deer without scaring it.';
     find('#advice').textContent = mode === 'hunt'
-      ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres for a deer and 12 for anything small. Aim just behind the front leg. Carry pelts back to camp and sleep to sell them. A trader stops there each morning.'
+      ? 'Keep the wind in your face. Arrows drop with distance, so stay under 30 metres for a deer and 12 for anything small. Aim just behind the front leg. Carry pelts back to camp and sleep to sell them. Cook your meat at the fire there. A trader stops there each morning.'
       : 'It can see, hear and smell you. Crouch in the tall grass, move slowly, and keep the wind in your face.';
     this.play.textContent = paused ? (mode === 'hunt' ? 'Keep hunting' : 'Keep stalking') : mode === 'hunt' ? 'Begin' : 'Enter the meadow';
     this.ask(false);
