@@ -11,6 +11,8 @@ export interface Ways {
   tellWithin: number;
   eye: number; girth: number; middle: number; top: number;
   peltBase: number;
+  /** Meals on one of the usual size. */
+  meals: number;
   sizes: readonly [number, number];
   tracks: {
     stride: number; shuffle: number; bound: number; length: number; apart: number;

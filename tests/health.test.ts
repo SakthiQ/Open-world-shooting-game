@@ -88,7 +88,7 @@ describe('losing all your health', () => {
     expect(world.clock.total).toBe(before);
 
     hunter.health.hurt(100);
-    expect(world.wake()).toEqual({ pelts: 1, worth: 3 });
+    expect(world.wake()).toEqual({ pelts: 1, worth: 3, meals: 0 });
     expect(world.clock.day).toBe(2);
     expect(world.clock.hour).toBeCloseTo(tuning.clock.startHour, 1);
     expect([hunter.x, hunter.z, hunter.health.points, hunter.health.bandages]).toEqual([14, -160, 100, 3]);

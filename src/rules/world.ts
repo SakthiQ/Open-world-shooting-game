@@ -5,6 +5,7 @@ import { Bow, fly, hasLanded, sightLift, type Arrow } from './bow';
 import { Clock, type Mode } from './clock';
 import { Deer } from './deer';
 import { Focus } from './focus';
+import { Food, type FoodEvent, type Meat } from './food';
 import { Hunter, type Steps } from './hunter';
 import { distance, randomFrom } from './maths';
 import { camp, groundAt, spots } from './meadow';
@@ -15,6 +16,7 @@ import { Quiet } from './quiet';
 import { Rifle, rifleLift } from './rifle';
 import { Signs } from './signs';
 import { Skunk } from './skunk';
+import { Story, type Page } from './story';
 import { Weather } from './weather';
 import { Wind } from './wind';
 
@@ -38,6 +40,7 @@ export interface Actions {
   /** Looking through the scope. */
   aim?: boolean;
   load?: boolean;
+  eat?: boolean;
   /** Which weapon they reached for just now. */
   weapon?: Weapon | undefined;
   /** Where they look, including any unsteadiness. */
@@ -46,11 +49,11 @@ export interface Actions {
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, bandage: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked' | 'fired' | 'empty' | 'loaded' | 'swapped';
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked' | 'fired' | 'empty' | 'loaded' | 'swapped' | 'read' | 'hung' | 'cooked' | FoodEvent;
 /** Something worth a sound or a message, and the animal it happened to. */
 export interface Happening { what: Event; to?: Animal }
 
-export interface Harvest extends Worth { animal: string; hits: readonly Organ[]; why: string; pays: number; minutes: number }
+export interface Harvest extends Worth { animal: string; hits: readonly Organ[]; why: string; pays: number; minutes: number; meat: Meat }
 
 const { start } = camp;
 
@@ -68,6 +71,10 @@ export class World {
   readonly bow = new Bow();
   readonly rifle = new Rifle();
   weapon: Weapon = 'bow';
+  readonly food = new Food();
+  readonly story = new Story();
+  /** The page being read, until the card is closed. */
+  reading: Page | undefined;
   readonly arrows: Arrow[] = [];
   /** What happened during the last tick. */
   happenings: Happening[] = [];
@@ -84,6 +91,8 @@ export class World {
   beaten = false;
   /** How many nights you have slept through. */
   nights = 0;
+  /** The key is still down from the last job at the fire. */
+  private tended = false;
   private owed = 0;
   private readonly random: () => number;
 
@@ -118,9 +127,9 @@ export class World {
     this.happenings = [];
     this.calls = [];
     this.owed += Math.min(seconds, 0.25);
-    while (this.owed >= step && !this.beaten && !this.happenings.some((h) => h.what === 'slept')) {
+    while (this.owed >= step && !this.beaten && !this.happenings.some((h) => h.what === 'slept' || h.what === 'read')) {
       this.owed -= step;
-      this.hunter.tick(step, steps, this.weather.rain);
+      this.hunter.tick(step, steps, this.weather.rain, this.food.stumble);
       if (this.hunter.cracked) this.happenings.push({ what: 'cracked' });
       this.advance(step, true);
       this.quiet.tick(step, this.hunter, this.animals, this.weather.rain);
@@ -128,22 +137,32 @@ export class World {
     }
   }
 
+  /** How far the aim wanders right now, in radians. Hunger makes it worse. */
+  unsteady(aim: boolean): number {
+    const { moving, crouched } = this.hunter;
+    return this.food.shake * (this.weapon === 'rifle' ? this.rifle.unsteady(moving, crouched, aim) : this.bow.unsteady(moving, crouched));
+  }
+
   /** Sells today's pelts and sleeps until dawn. The same meadow carries on, and so does what it remembers. */
   sleep(): { pelts: number; worth: number } {
     const sold = { pelts: this.pack.carried.length, worth: this.pack.carriedWorth };
     this.pack.bringBack();
+    this.story.slept(sold.pelts);
     this.untilMorning();
     return sold;
   }
 
   /**
    * After losing all your health, you wake in a safe place the next morning.
-   * The day and today's pelts are gone. The valley, and what it remembers, is not.
+   * The day, today's pelts and all your meat are gone. The valley, and what it remembers, is not.
    */
-  wake(): { pelts: number; worth: number } {
+  wake(): { pelts: number; worth: number; meals: number } {
     const lost = this.pack.lose();
-    this.untilMorning();
-    return lost;
+    this.story.lostPelts();
+    const meals = this.food.lose();
+    // You never wake too hungry to hunt.
+    this.untilMorning(tuning.food.wakeWith);
+    return { ...lost, meals };
   }
 
   /** Buys from the trader who stops by camp each morning. False if you cannot. */
@@ -159,13 +178,22 @@ export class World {
     return true;
   }
 
-  /** Beside the shelter, with nothing angry nearby. */
+  /** Close enough to the fire to cook, and nearer to it than to the shelter. */
+  get atFire(): boolean {
+    const away = distance(this.hunter, camp.fire);
+    return this.mode === 'hunt' && away < tuning.food.cookWithin && away < distance(this.hunter, camp.shelter);
+  }
+
+  /** What needs doing at the fire, if you are beside it. */
+  get fireJob(): Food['job'] { return this.atFire ? this.food.job : undefined; }
+
+  /** Beside the shelter, with nothing angry nearby. Meat comes first if you are at the fire. */
   get canSleep(): boolean {
-    return this.mode === 'hunt' && distance(this.hunter, camp.shelter) < tuning.camp.sleepWithin
+    return this.mode === 'hunt' && !this.fireJob && distance(this.hunter, camp.shelter) < tuning.camp.sleepWithin
       && !this.animals.some((a) => a.mood === 'defending' && distance(a, this.hunter) < tuning.camp.safeBeyond);
   }
 
-  private untilMorning(): void {
+  private untilMorning(leastFed = 0): void {
     const { hunter, bow } = this;
     this.beaten = false;
     this.owed = this.harvesting = this.settling = 0;
@@ -174,7 +202,9 @@ export class World {
     this.arrows.length = 0;
     this.nights++;
     this.renew();
-    this.skip(((tuning.clock.startHour - this.clock.hour + 24) % 24) || 24);
+    const hours = ((tuning.clock.startHour - this.clock.hour + 24) % 24) || 24;
+    this.skip(hours);
+    this.food.night(hours, this.clock.total, leastFed);
     hunter.x = start.x;
     hunter.z = start.z;
     hunter.sprayed = 0;
@@ -261,15 +291,19 @@ export class World {
     this.focus.tick(seconds, actions.focus, hunter.moving);
     const wrap = actions.bandage && !hunter.moving && hunter.health.canWrap;
     if (hunter.health.tick(seconds, wrap)) this.happenings.push({ what: 'bandaged' });
+    const eat = Boolean(actions.eat) && !hunter.moving && !wrap;
+    for (const what of this.food.tick(seconds, seconds / this.clock.hourSeconds, this.clock.total, eat)) this.happenings.push({ what });
+    if (this.food.fed === 0) hunter.health.weaken(tuning.food.weakens * seconds / this.clock.hourSeconds, tuning.food.neverBelow);
+    const busy = wrap || (eat && this.food.canEat);
     if (actions.weapon && actions.weapon !== this.weapon && (actions.weapon === 'bow' || this.rifle.owned)) {
       this.weapon = actions.weapon;
       this.happenings.push({ what: 'swapped' });
     }
     // It takes both hands, so the bow has to come down.
-    const withBow = this.weapon === 'bow' && !wrap;
+    const withBow = this.weapon === 'bow' && !busy;
     const speed = bow.tick(seconds, actions.pull && withBow, actions.lower || !withBow);
     if (speed !== undefined) this.loose(speed, actions.yaw, actions.pitch);
-    const withRifle = this.weapon === 'rifle' && !wrap;
+    const withRifle = this.weapon === 'rifle' && !busy;
     const did = this.rifle.tick(seconds, actions.pull && withRifle, withRifle && Boolean(actions.aim), withRifle && Boolean(actions.load));
     if (did) this.happenings.push({ what: did });
     if (did === 'fired') this.fire(actions.yaw, actions.pitch);
@@ -283,12 +317,25 @@ export class World {
     }
 
     const beside = this.carcassNearby();
+    const page = beside ? undefined : this.story.pageNearby(hunter);
+    if (page && actions.use) {
+      this.reading = page;
+      this.story.turnPage();
+      this.happenings.push({ what: 'read' });
+      return;
+    }
     if (beside && actions.use) {
       this.harvesting += seconds / tuning.pelt.harvestSeconds;
       if (this.harvesting >= 1) this.takePelt(beside);
     } else {
       this.harvesting = Math.max(0, this.harvesting - seconds * 3);
       if (actions.use) this.pickUp();
+      if (!actions.use) this.tended = false;
+      // One press, one job. Taking meat down never hangs up the next piece by itself.
+      if (actions.use && this.atFire && !this.tended) {
+        const did = this.food.tend(this.clock.total);
+        if (did) { this.tended = true; this.happenings.push({ what: did }); }
+      }
     }
 
     if (!actions.use || beside || !this.canSleep) { this.settling = Math.max(0, this.settling - seconds * 3); return; }
@@ -401,10 +448,13 @@ export class World {
       base: species.ways.peltBase, rarity: 1, stars, size: Math.round(animal.size * 10) / 10,
       fresh: Math.round(freshness(this.clock.total - (hunt.diedAt ?? this.clock.total)) * 100) / 100,
     };
+    const now = this.clock.total;
+    const meat = this.food.add(species.ways.meals, animal.size, stars, hunt.diedAt ?? now, now);
     hunt.taken = true;
     this.pack.add(price(worth));
+    this.story.tookPelt();
     this.harvesting = 0;
-    this.harvest = { ...worth, animal: species.name, hits: [...animal.hits], why, pays: price(worth), minutes: (hunt.sinceHit ?? 0) / 60 };
+    this.harvest = { ...worth, animal: species.name, hits: [...animal.hits], why, pays: price(worth), minutes: (hunt.sinceHit ?? 0) / 60, meat };
     const inside = this.arrows.filter((a) => a.hit === animal && !a.bullet).length;
     this.bow.arrows += inside;
     this.arrows.splice(0, this.arrows.length, ...this.arrows.filter((a) => a.hit !== animal));

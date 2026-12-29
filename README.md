@@ -8,12 +8,19 @@ A slow, first-person hunting game for the browser, set in a remote valley in 190
 | --- | --- |
 | ![A shelter and a small fire in tall grass](docs/images/camp.jpg) | ![A deer in a glade among tall pines](docs/images/forest.jpg) |
 
+## The story so far
+
+It is October 1908. You are Wren Halloran. Your brother Tom came to Carrow Valley to map it, and in August his letters stopped. You took the train to the end of the line and walked the last two days. His camp is still here, and so are his bow and his notebook.
+
+Part one is in the game: an opening film, three of Tom's pages to find, and a closing film. The rest of the story comes in stage 6.
+
 ## What you can do now
 
 - **Track** animals by their prints, droppings and blood, which fade with time and wash away in rain.
 - **Stalk** them. They see, hear and smell you, so crouch, use cover and keep the wind in your face.
 - **Shoot** a wooden bow, or save up for a scoped rifle. Where you hit decides how far the animal runs and what the pelt is worth.
 - **Survive** a skunk's spray and a bear's charge, with 100 health and a few bandages.
+- **Eat** what you hunt. Cook meat over your campfire, because hunger shakes your aim and makes your steps louder.
 - **Camp** at night, sell your pelts to the trader who comes each morning, and carry on the next day. The hunt saves itself.
 - **Explore** an open meadow and a pine forest, through sun, mist, rain and night.
 
@@ -31,12 +38,15 @@ The cub cannot be hunted. Elk and wolves come next, in stage 4.
 
 ## Your first hunt
 
-1. Look near the creek, on patches of short grass or under old bare pines.
-2. Hold **F** to light up tracks nearby, and follow the freshest.
-3. Crouch with **C** and come from downwind. The arrow at the bottom left shows the wind.
-4. Get within 30 m of a deer, or 12 m of anything small. Aim just behind the front leg.
-5. Read the blood. Bright with bubbles means the lungs, so it is close. Dark and steady means the liver, so wait before you follow.
-6. Hold **E** to take the pelt, then carry it back to camp and sleep to sell it.
+1. Read Tom's notebook beside the fire. The gold words at the top left always say what to do next, and the gold mark on the map shows where.
+2. Look near the creek, on patches of short grass or under old bare pines.
+3. Hold **F** to light up tracks nearby, and follow the freshest.
+4. Crouch with **C** and come from downwind. The arrow at the bottom left shows the wind.
+5. Get within 30 m of a deer, or 12 m of anything small. Aim just behind the front leg.
+6. Read the blood. Bright with bubbles means the lungs, so it is close. Dark and steady means the liver, so wait before you follow.
+7. Hold **E** to take the pelt and the meat, then carry them back to camp.
+8. Press **E** beside the fire to cook the meat, and take it down before it burns. Hold **G** to eat.
+9. Hold **E** beside the shelter to sleep and sell the pelt.
 
 ## Controls
 
@@ -51,8 +61,10 @@ The cub cannot be hunted. Elk and wolves come next, in stage 4.
 | X | Lower the bow without shooting |
 | 1 and 2 | Bow or rifle |
 | R | Hold to load the rifle |
-| E | Pick up an arrow, or hold to take a pelt, or to sleep beside the shelter |
+| M | Open or close the map |
+| E | Read a page, pick up an arrow, cook at the fire, or hold to take a pelt, or to sleep beside the shelter |
 | B | Stand still and hold to use a bandage |
+| G | Stand still and hold to eat a cooked meal |
 | Esc | Pause |
 | T | Test panel: what an animal senses and remembers, with buttons to pick one and stand near it. **Keep this from play testers, because it gives the secret away** |
 
@@ -125,10 +137,12 @@ Made with [Three.js](https://threejs.org), TypeScript, Vite and Blender.
 | `residents.ts` | Which animal lives where |
 | `meadow.ts`, `forest.ts` | The shape of the land |
 | `weather.ts`, `wind.ts`, `clock.ts` | Rain and mist, wind, and the time of day |
+| `story.ts` | Tom's pages, and what to do next |
 | `quiet.ts` | When the birds stop singing |
 | `signs.ts`, `focus.ts` | Tracks and blood, and Tracking Focus |
 | `bow.ts`, `rifle.ts`, `body.ts` | The weapons, and where a shot hits |
 | `pelt.ts`, `pack.ts` | Pelt stars and prices, and your money and pelts |
+| `food.ts` | Meat, hunger, and what is cooking over the fire |
 | `hunter.ts`, `health.ts` | How you move and how much noise you make, and your health and bandages |
 | `save.ts` | Saving and opening a hunt |
 | `maths.ts` | Small sums and repeatable random numbers |

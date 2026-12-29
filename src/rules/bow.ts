@@ -27,7 +27,8 @@ export class Bow {
   tick(seconds: number, pull: boolean, lower: boolean): number | undefined {
     this.nock = Math.max(0, this.nock - seconds);
     if (lower && this.pulling) this.lowered = true;
-    if (!pull) this.lowered = false;
+    // Busy hands lower the bow too, even though they are no longer pulling.
+    if (!pull && !lower) this.lowered = false;
 
     if (pull && !this.lowered && this.ready) {
       this.pulling = true;

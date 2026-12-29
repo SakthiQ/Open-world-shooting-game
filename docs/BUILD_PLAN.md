@@ -153,6 +153,8 @@ These are planned lightly on purpose. Player feedback from stage 4 should shape 
 
 ### Stage 6: story
 
+Part one was built early, after the first play test: the opening film, three of Tom’s pages and a closing film.
+
 Build one chapter at a time and release each one. Do not wait for all four.
 
 1. The town, its people and their daily routines.
@@ -186,7 +188,7 @@ Build one chapter at a time and release each one. Do not wait for all four.
 
 **Decisions needed from you**
 
-- [ ] **Before stage 3:** how harsh is survival? Suggested: cold and hunger slow you down, but do not kill you.
+- [x] **Before stage 3:** how harsh is survival? Cold and hunger slow you down, but do not kill you. Hunger is built.
 - [ ] **Before stage 4:** can players shoot people? Suggested: no, weapons lower near people.
 - [ ] **Before stage 6:** is Wren a fixed character? Suggested: yes, because the story depends on her brother.
 

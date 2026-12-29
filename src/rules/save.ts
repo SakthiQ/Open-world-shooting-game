@@ -18,6 +18,10 @@ export interface Saved {
   pack: Fields; hunter: Fields; bow: Fields; focus: Fields;
   /** Missing from hunts saved before there was a rifle. */
   rifle?: Fields; weapon?: Weapon;
+  /** Missing from hunts saved before there was a story. */
+  story?: Fields;
+  /** Missing from hunts saved before you could be hungry. */
+  food?: Fields;
   animals: SavedAnimal[];
   arrows: (Omit<Arrow, 'hit'> & { hit?: number })[];
   signs: unknown[][];
@@ -75,7 +79,7 @@ export function save(world: World): Saved {
   return {
     version: saveVersion,
     seed: world.seed, nights: world.nights, time: now, wind: inside.wind.time, owed: inside.owed, luck: inside.random.state,
-    pack: fieldsOf(world.pack), hunter: fieldsOf(world.hunter), bow: fieldsOf(world.bow), focus: fieldsOf(world.focus), rifle: fieldsOf(world.rifle), weapon: world.weapon,
+    pack: fieldsOf(world.pack), hunter: fieldsOf(world.hunter), bow: fieldsOf(world.bow), focus: fieldsOf(world.focus), rifle: fieldsOf(world.rifle), weapon: world.weapon, story: fieldsOf(world.story), food: fieldsOf(world.food),
     animals: world.animals.map((animal) => {
       const trail = inside.signs.trails.get(animal);
       return {
@@ -108,6 +112,8 @@ export function load(saved: Saved): World {
   putBack(world.focus, saved.focus);
   if (saved.rifle) putBack(world.rifle, saved.rifle);
   world.weapon = saved.weapon ?? 'bow';
+  if (saved.story) putBack(world.story, saved.story);
+  if (saved.food) putBack(world.food, saved.food);
 
   world.animals.length = 0;
   for (const { home, luck, goal, trail, fields } of saved.animals) {
@@ -121,6 +127,6 @@ export function load(saved: Saved): World {
   if (!world.deer) throw new Error('This save has no deer');
   for (const { hit, ...arrow } of saved.arrows) world.arrows.push(hit === undefined ? arrow : { ...arrow, hit: world.animals[hit]! });
   world.signs.list = saved.signs.map(fromRow);
-  if (![world.clock.total, world.hunter.x, world.hunter.z, world.hunter.health.points, world.pack.money].every(Number.isFinite)) throw new Error('This save is damaged');
+  if (![world.clock.total, world.hunter.x, world.hunter.z, world.hunter.health.points, world.pack.money, world.food.fed].every(Number.isFinite)) throw new Error('This save is damaged');
   return world;
 }

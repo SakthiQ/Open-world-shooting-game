@@ -27,7 +27,7 @@ export class Herd {
 
   constructor(private readonly models: Models) {}
 
-  update(seconds: number, { animals, calls }: World): void {
+  update(seconds: number, { animals, calls }: Pick<World, 'animals' | 'calls'>): void {
     const used: Partial<Record<Kind, number>> = {};
     for (const animal of animals) {
       const { kind } = animal.species;
