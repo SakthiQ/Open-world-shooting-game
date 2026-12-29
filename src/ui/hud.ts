@@ -55,7 +55,7 @@ export class Hud {
     edges: find<HTMLElement>('#edges'), dot: find<HTMLElement>('#dot'),
     sign: find('#sign'), signTitle: find('#signTitle'), signDetail: find('#signDetail'),
     prompt: find<HTMLElement>('#prompt'), promptKey: find<HTMLElement>('#promptKey'), promptText: find('#promptText'), promptBar: find<HTMLElement>('#promptBar'),
-    hurt: find<HTMLElement>('#hurt'), health: find<HTMLElement>('#health'), healthName: find('#healthName'), healthBar: find<HTMLElement>('#healthBar'), bandages: find('#bandages'), mend: find<HTMLElement>('#mend'), eat: find<HTMLElement>('#eat'), foodName: find('#foodName'), meals: find('#meals'), foodBar: find<HTMLElement>('#foodBar'),
+    hurt: find<HTMLElement>('#hurt'), health: find<HTMLElement>('#health'), healthName: find('#healthName'), healthBar: find<HTMLElement>('#healthBar'), bandages: find('#bandages'), mend: find<HTMLElement>('#mend'), breath: find<HTMLElement>('#breath'), breathText: find<HTMLElement>('#breathText'), breathBar: find<HTMLElement>('#breathBar'), eat: find<HTMLElement>('#eat'), foodName: find('#foodName'), meals: find('#meals'), foodBar: find<HTMLElement>('#foodBar'),
     kit: find<HTMLElement>('#kit'), stink: find<HTMLElement>('#stink'), stinkFor: find('#stinkFor'), stinkBar: find<HTMLElement>('#stinkBar'), haze: find<HTMLElement>('#haze'), arrows: find('#arrows'), scope: find<HTMLElement>('#scope'), pelts: find<HTMLElement>('#pelts'), focusBar: find<HTMLElement>('#focusBar'),
   };
   private closest = Infinity;
@@ -81,6 +81,8 @@ export class Hud {
   private toastLeft = 0;
   /** Said once each hunt. */
   private warnedOfBrush = false;
+  /** Holding your breath has been tried, so its hint is over. */
+  private breathed = false;
   private wait = 0;
   /** What the hunter has worked out so far, which decides the next hint. */
   private found = { track: false, blood: false };
@@ -180,6 +182,13 @@ export class Hud {
     this.parts.edges.style.opacity = String(focusShowing);
     const scoped = hunting && world.weapon === 'rifle' && controls.gaze.closer;
     this.parts.scope.hidden = !scoped;
+    const { breath } = hunter;
+    if (world.happenings.some((h) => h.what === 'held')) this.breathed = true;
+    const aiming = hunting && (scoped || bow.draw > 0.9);
+    this.parts.breath.hidden = !(aiming || (hunting && breath.gasping > 0)) || (this.breathed && breath.left >= 1 && !breath.gasping);
+    this.parts.breathText.hidden = this.breathed;
+    this.parts.breath.classList.toggle('gasping', breath.gasping > 0);
+    this.parts.breathBar.style.transform = `scaleX(${breath.left})`;
     this.parts.dot.style.opacity = String(world.weapon === 'rifle' ? 0 : Math.min(1, bow.draw * 1.6));
     this.parts.promptBar.style.transform = `scaleX(${health.wrapping || world.food.eating || world.harvesting || world.settling || (world.fireJob === 'wait' ? world.food.doneness(world.clock.total) : 0)})`;
     this.parts.focusBar.style.transform = `scaleX(${world.focus.charge})`;

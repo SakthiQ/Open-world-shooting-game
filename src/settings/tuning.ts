@@ -496,6 +496,18 @@ export const tuning = {
     kick: 0.035,
   },
 
+  /** Holding your breath while aiming. */
+  breath: {
+    /** The share of the usual wander that is left, and how long it takes to settle. */
+    steadies: 0.2,
+    settleSeconds: 0.35,
+    holdSeconds: 5,
+    refillSeconds: 7,
+    /** Hold it to the very end and the aim wanders this much more, for this long. */
+    gasp: 1.8,
+    gaspSeconds: 2.5,
+  },
+
   /** What the trader at camp charges, until there is a trading post. */
   prices: { rifle: 35, cartridges: 0.5, cartridgesEach: 10 },
 

@@ -363,6 +363,11 @@ kbd {
 .hud-prompt { top: 54%; left: 50%; translate: -50%; padding-bottom: var(--s2); }
 .hud-prompt i { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
 .hud-prompt kbd { text-shadow: none; }
+/* Lungs, just under the aiming point, and only while they matter. */
+.hud-breath { top: calc(50% + 84px); left: 50%; translate: -50%; display: grid; justify-items: center; gap: var(--s1); min-width: 96px; font-size: 15px; }
+.hud-breath kbd { text-shadow: none; }
+.hud-breath i { width: 96px; height: 3px; border-radius: 2px; background: #cfe0e6; transform-origin: center; }
+.hud-breath.gasping i { background: #e8694a; }
 .hud-hurt { inset: 0; opacity: 0; background: radial-gradient(ellipse at center, #7a140a00 35%, #8c1a0ee6 100%); }
 .hud-scope { inset: 0; background: radial-gradient(circle at center, #05070400 0 min(43vh, 43vw), #050704 min(43.6vh, 43.6vw)); }
 /* A fine cross with a gap in the middle, so it never covers what you aim at. */

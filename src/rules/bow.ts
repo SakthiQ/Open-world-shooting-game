@@ -1,7 +1,7 @@
 import { tuning } from '../settings/tuning';
 import type { Animal } from './animal';
 import { clamp, type Point } from './maths';
-import { blockersNear, groundAt } from './meadow';
+import { blockersNear, groundAt, inWater, type Blocker } from './meadow';
 import type { Air } from './senses';
 
 const { bow } = tuning;
@@ -69,9 +69,18 @@ export function fly(a: Arrow, seconds: number, wind: Air): void {
   a.age += seconds;
 }
 
+export type Surface = 'rock' | 'wood' | 'water' | 'dirt';
+/** What a landed arrow or bullet has hit. */
+export function surfaceAt(a: Arrow): Surface {
+  const inTheWay = blockerAt(a, a.y);
+  if (inTheWay) return inTheWay.kind === 'rock' ? 'rock' : 'wood';
+  return inWater(a.x, a.z) ? 'water' : 'dirt';
+}
+
 /** True once the arrow has met the ground, a rock or a tree. */
 export const hasLanded = (a: Arrow): boolean => a.y <= groundAt(a.x, a.z) || insideSomething(a, a.y);
 
-const insideSomething = (p: Point, y: number): boolean =>
-  blockersNear(p.x, p.z).some((b) => Math.abs(p.x - b.x) < b.radius && Math.abs(p.z - b.z) < b.radius
+const insideSomething = (p: Point, y: number): boolean => Boolean(blockerAt(p, y));
+const blockerAt = (p: Point, y: number): Blocker | undefined =>
+  blockersNear(p.x, p.z).find((b) => Math.abs(p.x - b.x) < b.radius && Math.abs(p.z - b.z) < b.radius
     && Math.hypot(p.x - b.x, p.z - b.z) < b.radius && y < groundAt(b.x, b.z) + b.height);

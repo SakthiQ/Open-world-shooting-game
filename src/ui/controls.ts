@@ -84,7 +84,7 @@ export class Controls {
     const down = (...keys: string[]): boolean => this.active && keys.some((k) => this.held.has(k));
     const weapon = this.reached;
     this.reached = undefined;
-    return { aim: this.gaze.closer, load: down('KeyR'), weapon, pull: down('Pull', 'Space'), lower: down('KeyX'), focus: down('KeyF'), use: down('KeyE'), bandage: down('KeyB'), eat: down('KeyG'), yaw, pitch };
+    return { aim: this.gaze.closer, load: down('KeyR'), weapon, pull: down('Pull', 'Space'), lower: down('KeyX'), focus: down('KeyF'), use: down('KeyE'), bandage: down('KeyB'), eat: down('KeyG'), breathe: down('KeyQ'), yaw, pitch };
   }
 
   steps(): Steps {

@@ -18,6 +18,8 @@ import { Fireflies } from './fireflies';
 import { Grass } from './grass';
 import { makeBrook, makeCreek, makeGround, makeMaps } from './ground';
 import { Hands } from './hands';
+import { Impacts } from './impacts';
+import { Kick } from './kick';
 import { Herd } from './herd';
 import { Markers } from './markers';
 import { Marks } from './marks';
@@ -29,6 +31,7 @@ import { makeScenery } from './scenery';
 import { Rain } from './rain';
 import { RifleHands } from './rifleHands';
 import { Sky } from './sky';
+import { WindStreaks } from './windStreaks';
 import { Woods } from './woods';
 
 export interface Gaze { yaw: number; pitch: number; closer: boolean }
@@ -63,6 +66,9 @@ export class View {
   private shade = 0;
   private readonly rain = new Rain(this.daylight);
   private readonly clouds = new Clouds();
+  private readonly streaks: WindStreaks;
+  private readonly impacts: Impacts;
+  private readonly kick = new Kick();
   private readonly fireflies = new Fireflies();
   private readonly ground: Mesh<BufferGeometry, MeshLambertMaterial>;
   /** The ground darkens as it gets wet, and dries slowly. */
@@ -89,6 +95,8 @@ export class View {
     this.herd = new Herd(models);
     this.arrows = new Arrows(models.hunter.getObjectByName('arrow')!.clone());
     this.camp = new Camp(calm);
+    this.streaks = new WindStreaks(this.daylight, calm);
+    this.impacts = new Impacts(calm);
     this.papers = new Papers(calm);
     // Borrows a copy of the hand before the bow takes the real one.
     this.eating = new Eating(models.hunter, calm);
@@ -106,7 +114,7 @@ export class View {
 
     this.ground = makeGround(this.grass.material.uniforms.reach as { value: number });
     this.scene.add(
-      this.clouds.group, this.fireflies.points, this.rain.lines, this.sky.mesh, this.ground, makeCreek(), makeBrook(), makeScenery(), this.woods.group, this.grass.group,
+      this.clouds.group, this.streaks.lines, this.impacts.group, this.fireflies.points, this.rain.lines, this.sky.mesh, this.ground, makeCreek(), makeBrook(), makeScenery(), this.woods.group, this.grass.group,
       this.pollen.points, this.marks.plain, this.marks.glow, this.arrows.group, this.camp.group, this.papers.group, this.people.wren.group, this.people.stranger.group, this.camera, this.herd.group, this.markers.group, this.fill, this.lamp, this.lamp.target,
     );
     this.setQuality(quality);
@@ -146,6 +154,7 @@ export class View {
     this.wet += (rain - this.wet) * (1 - Math.exp(-seconds * (rain > this.wet ? 0.25 : 0.02)));
     this.ground.material.color.setScalar(1 - this.wet * 0.3);
     this.rain.update(seconds, rain, wind, this.low, this.shade, this.daylight.darkness);
+    this.streaks.update(seconds, wind, rain, this.shade, this.daylight.darkness);
     this.woods.update(hunter, this.low);
     const light = this.daylight;
 
@@ -154,7 +163,16 @@ export class View {
     this.bob += hunter.speed * seconds * 2.6;
     const bob = this.calm || !hunter.moving ? 0 : Math.sin(this.bob) * 0.022 * Math.min(1.6, hunter.speed / 1.8);
     this.camera.position.set(hunter.x, groundAt(hunter.x, hunter.z) + this.eye + bob, hunter.z);
-    this.camera.rotation.set(gaze.pitch, gaze.yaw, 0, 'YXZ');
+    // While paused, the last moment stays as it was, and must not happen again.
+    if (this.seen !== world.happenings) for (const { what, at } of world.happenings) {
+      if (at) this.impacts.burst(at);
+      if (this.calm) continue;
+      if (what === 'fired') this.kick.hit(gaze.closer ? 0.55 : 0.9);
+      if (what === 'loose') this.kick.hit(0.12);
+    }
+    this.impacts.update(seconds, wind);
+    this.kick.update(seconds);
+    this.camera.rotation.set(gaze.pitch + this.kick.pitch, gaze.yaw, this.kick.roll, 'YXZ');
     if (film) {
       this.camera.position.y = film.y;
       this.camera.rotation.set(film.pitch, film.yaw, 0, 'YXZ');

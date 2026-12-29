@@ -1,7 +1,7 @@
 import { tuning } from '../settings/tuning';
 import type { Animal, AnimalSound } from './animal';
 import { pierce, type Organ, type Vec } from './body';
-import { Bow, fly, hasLanded, sightLift, type Arrow } from './bow';
+import { Bow, fly, hasLanded, sightLift, surfaceAt, type Arrow, type Surface } from './bow';
 import { Clock, type Mode } from './clock';
 import { Deer } from './deer';
 import { Focus } from './focus';
@@ -41,6 +41,7 @@ export interface Actions {
   aim?: boolean;
   load?: boolean;
   eat?: boolean;
+  breathe?: boolean;
   /** Which weapon they reached for just now. */
   weapon?: Weapon | undefined;
   /** Where they look, including any unsteadiness. */
@@ -49,9 +50,11 @@ export interface Actions {
 }
 export const idle: Actions = { pull: false, lower: false, focus: false, use: false, bandage: false, yaw: 0, pitch: 0 };
 
-export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked' | 'fired' | 'empty' | 'loaded' | 'swapped' | 'read' | 'hung' | 'cooked' | FoodEvent;
-/** Something worth a sound or a message, and the animal it happened to. */
-export interface Happening { what: Event; to?: Animal }
+export type Event = 'loose' | 'hit' | 'landed' | 'pickedUp' | 'fell' | 'lost' | 'harvested' | 'warned' | 'sprayed' | 'sprayMissed' | 'bone' | 'swiped' | 'dodged' | 'bandaged' | 'collapsed' | 'slept' | 'cracked' | 'fired' | 'empty' | 'loaded' | 'swapped' | 'read' | 'hung' | 'cooked' | 'held' | 'gasped' | FoodEvent;
+/** Where a shot ended, and what it hit. */
+export interface Impact extends Vec { on: Surface; bullet: boolean }
+/** Something worth a sound or a message, and the animal or place it happened to. */
+export interface Happening { what: Event; to?: Animal; at?: Impact }
 
 export interface Harvest extends Worth { animal: string; hits: readonly Organ[]; why: string; pays: number; minutes: number; meat: Meat }
 
@@ -140,7 +143,7 @@ export class World {
   /** How far the aim wanders right now, in radians. Hunger makes it worse. */
   unsteady(aim: boolean): number {
     const { moving, crouched } = this.hunter;
-    return this.food.shake * (this.weapon === 'rifle' ? this.rifle.unsteady(moving, crouched, aim) : this.bow.unsteady(moving, crouched));
+    return this.food.shake * this.hunter.breath.sway * (this.weapon === 'rifle' ? this.rifle.unsteady(moving, crouched, aim) : this.bow.unsteady(moving, crouched));
   }
 
   /** Sells today's pelts and sleeps until dawn. The same meadow carries on, and so does what it remembers. */
@@ -303,6 +306,9 @@ export class World {
     const withBow = this.weapon === 'bow' && !busy;
     const speed = bow.tick(seconds, actions.pull && withBow, actions.lower || !withBow);
     if (speed !== undefined) this.loose(speed, actions.yaw, actions.pitch);
+    const aiming = this.weapon === 'rifle' ? Boolean(actions.aim) : bow.draw > 0;
+    const breath = hunter.breath.tick(seconds, Boolean(actions.breathe) && aiming && !busy && !hunter.running);
+    if (breath) this.happenings.push({ what: breath });
     const withRifle = this.weapon === 'rifle' && !busy;
     const did = this.rifle.tick(seconds, actions.pull && withRifle, withRifle && Boolean(actions.aim), withRifle && Boolean(actions.load));
     if (did) this.happenings.push({ what: did });
@@ -393,9 +399,12 @@ export class World {
         return;
       }
       if (hasLanded(a) || a.age > (a.bullet ? 1.5 : 6)) {
+        const spent = !hasLanded(a);
+        const on = surfaceAt(a);
         a.state = 'stuck';
         a.y = Math.max(a.y, groundAt(a.x, a.z));
-        this.happenings.push({ what: 'landed' });
+        // A bullet that flew out of the valley hit nothing.
+        this.happenings.push(spent ? { what: 'landed' } : { what: 'landed', at: { x: a.x, y: a.y, z: a.z, on, bullet: Boolean(a.bullet) } });
         for (const animal of this.animals) if (distance(a, animal) < tuning.bow.startles) animal.startle(a);
         return;
       }

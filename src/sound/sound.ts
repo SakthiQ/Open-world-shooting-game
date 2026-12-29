@@ -158,7 +158,7 @@ export class Sound {
       for (const [loud, tone, length] of s === 'spray' ? voice.spray ?? [] : s === 'snort' ? voice.snort : voice.stamp) this.burst(near * loud, tone, length, side);
     }
 
-    for (const { what, to } of world.happenings) {
+    for (const { what, to, at } of world.happenings) {
       const { near, side } = to ? from(to) : { near: 0, side: 0 };
       if (what === 'cracked') { this.burst(0.5, 1400, 0.05); this.burst(0.3, 3000, 0.09, 0, 0.012); }
       else if (what === 'fired') this.shot();
@@ -166,7 +166,16 @@ export class Sound {
       else if (what === 'loaded') { this.burst(0.18, 2200, 0.04); this.burst(0.14, 1300, 0.05, 0, 0.07); }
       else if (what === 'loose') { this.burst(0.35, 240, 0.1); this.burst(0.16, 1800, 0.22); }
       else if (what === 'hit') this.burst(0.25 + near * 0.6, 150, 0.16, side);
-      else if (what === 'landed') this.burst(0.12, 700, 0.07);
+      else if (what === 'landed' && at) {
+        const loud = (at.bullet ? 2.2 : 1) * clamp(1 - distance(hunter, at) / 180, 0.15, 1);
+        const way = Math.sin(turn(directionTo(hunter, at), facing));
+        if (at.on === 'rock') { this.burst(loud * 0.2, 3100, 0.05, way, 0, 6); this.burst(loud * 0.12, 5200, 0.16, way, 0.02, 4); }
+        else if (at.on === 'wood') { this.burst(loud * 0.26, 330, 0.09, way, 0, 3); this.burst(loud * 0.1, 1500, 0.04, way); }
+        else if (at.on === 'water') { this.burst(loud * 0.2, 1000, 0.16, way); this.burst(loud * 0.14, 2800, 0.24, way, 0.05); }
+        else this.burst(loud * 0.13, 620, 0.08, way);
+      }
+      else if (what === 'held') this.burst(0.07, 1500, 0.28);
+      else if (what === 'gasped') { this.burst(0.2, 1100, 0.32); this.burst(0.16, 800, 0.4, 0, 0.45); this.burst(0.11, 1100, 0.32, 0, 1.1); }
       else if (what === 'fell') this.burst(near * (to ? voices[to.species.kind].falls : 0), 90, 0.4, side);
       else if (what === 'pickedUp') this.burst(0.1, 2600, 0.06);
       else if (what === 'bone') this.burst(near * 0.6, 1500, 0.05, side);

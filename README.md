@@ -58,6 +58,7 @@ The cub cannot be hunted. Elk and wolves come next, in stage 4.
 | Z or right mouse | Look closer, or through the rifle's scope |
 | F | Hold for Tracking Focus |
 | Left mouse or Space | Hold to draw the bow, let go to shoot |
+| Q | Hold your breath while aiming, to steady it for 5 seconds |
 | X | Lower the bow without shooting |
 | 1 and 2 | Bow or rifle |
 | R | Hold to load the rifle |
@@ -143,7 +144,7 @@ Made with [Three.js](https://threejs.org), TypeScript, Vite and Blender.
 | `bow.ts`, `rifle.ts`, `body.ts` | The weapons, and where a shot hits |
 | `pelt.ts`, `pack.ts` | Pelt stars and prices, and your money and pelts |
 | `food.ts` | Meat, hunger, and what is cooking over the fire |
-| `hunter.ts`, `health.ts` | How you move and how much noise you make, and your health and bandages |
+| `hunter.ts`, `health.ts`, `breath.ts` | How you move and how much noise you make, your health and bandages, and holding your breath |
 | `save.ts` | Saving and opening a hunt |
 | `maths.ts` | Small sums and repeatable random numbers |
 

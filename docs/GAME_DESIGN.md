@@ -332,6 +332,16 @@ At zero health you wake at 5:30 the next morning with full health. You lose the 
 | Size | Old bear 1.0 to 1.3, mother 0.86 to 0.98 |
 | Bandages | 3 to start each day, 3 seconds standing still for each |
 
+### Holding your breath, and where shots land
+
+| Rule | Number |
+| --- | --- |
+| Aim wander while holding your breath | 20% of usual, after about a third of a second |
+| How long you can hold it | 5 seconds, and 7 to fill up again |
+| If you hold it to the very end | You gasp, and the aim wanders 1.8 times as far, settling over 2.5 seconds |
+
+It works with a drawn bow or through the scope, but not while running. Shots throw up chips and dust from rock, wood and earth, and splash in water. On rock they also strike sparks. Pale ribbons in the air run the way the wind blows, and so does your scent.
+
 ### Rain
 
 Rain falls on most days, but only about a seventh of the time. Most showers last 1 to 5 game hours, which is 2 to 10 real minutes. Clouds gather first, so you can see one coming. The first morning is always dry.
