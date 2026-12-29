@@ -34,19 +34,20 @@ export class Hands {
     this.group.traverse((o) => { o.frustumCulled = false; });
   }
 
-  update(seconds: number, bow: Bow, speed: number): void {
+  update(seconds: number, bow: Bow, speed: number, shape: number): void {
     const { draw } = bow;
     const up = smoothstep(0, 0.35, draw);
     this.raised += (up - this.raised) * (1 - Math.exp(-seconds * (up > this.raised ? 12 : 6)));
     this.step += speed * seconds * 2.6;
     const swing = this.still ? 0 : Math.min(1, speed / 2) * (1 - this.raised);
 
-    // From low on the right, up to the eye.
-    this.at.set(mix(0.2, 0.045, this.raised), mix(-0.46, -0.085, this.raised), mix(-0.62, -0.66, this.raised));
+    // From low on the right, up to the eye. A narrow window shows less to the side, so the bow moves in with it.
+    const aside = 0.2 * Math.min(1, Math.max(0.3, shape / 1.75));
+    this.at.set(mix(aside, 0.045, this.raised), mix(-0.25, -0.085, this.raised), mix(-0.78, -0.66, this.raised));
     this.at.x += Math.sin(this.step) * 0.012 * swing;
     this.at.y += Math.abs(Math.cos(this.step)) * 0.014 * swing;
     this.group.position.copy(this.at);
-    this.group.rotation.set(mix(-0.35, 0, this.raised), mix(0.28, 0.035, this.raised), mix(-0.85, -0.3, this.raised));
+    this.group.rotation.set(mix(-0.12, 0, this.raised), mix(0.3, 0.035, this.raised), mix(-0.5, -0.3, this.raised));
 
     this.bow.morphTargetInfluences![0] = draw;
     const tipUp = mix(tips.rest.up, tips.drawn.up, draw);

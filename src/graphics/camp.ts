@@ -6,7 +6,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { directionTo } from '../rules/maths';
 import { camp, groundAt } from '../rules/meadow';
 import type { Wind } from '../rules/wind';
+import { HangingMeat } from './meat';
 import { paint } from './scenery';
+import type { Food } from '../rules/food';
 
 /** A pole from one point to another. */
 function pole(from: readonly [number, number, number], to: readonly [number, number, number], thick: number, colour: string): BufferGeometry {
@@ -59,6 +61,12 @@ function hearth(): BufferGeometry {
     const a = (i / 5) * Math.PI * 2 + 0.3;
     parts.push(pole([Math.sin(a) * 0.4, 0.05, Math.cos(a) * 0.4], [-Math.sin(a) * 0.04, 0.36, -Math.cos(a) * 0.04], 0.05, i % 2 ? '#3b2e26' : '#574234'));
   }
+  // Two forked sticks and a bar, to hang meat over the flames.
+  for (const side of [-1, 1]) {
+    parts.push(pole([side * 0.72, -0.1, 0], [side * 0.66, barHeight + 0.02, 0], 0.03, '#74604f'));
+    for (const lean of [-1, 1]) parts.push(pole([side * 0.665, barHeight - 0.05, 0], [side * 0.66, barHeight + 0.09, lean * 0.07], 0.02, '#74604f'));
+  }
+  parts.push(pole([-0.8, barHeight, 0], [0.8, barHeight + 0.01, 0], 0.022, '#85705c'));
   parts.push(
     paint(new CylinderGeometry(0.17, 0.19, 1.5, 8).rotateX(Math.PI / 2).rotateY(0.2).translate(-1.75, 0.14, 0.15), '#6d5746'),
     ...[0, 1, 2].map((i) => paint(new CylinderGeometry(0.06, 0.07, 0.7, 6).rotateX(Math.PI / 2).translate(1.25 + (i % 2) * 0.13 + (i === 2 ? 0.07 : 0), i === 2 ? 0.18 : 0.06, 0.1), '#7d6650')),
@@ -72,6 +80,7 @@ function finish(parts: BufferGeometry[]): BufferGeometry {
   return all;
 }
 
+const barHeight = 1.12;
 const puffs = 22;
 const smokeSeconds = 7;
 
@@ -81,6 +90,7 @@ export class Camp {
   private readonly flames: Mesh[] = [];
   private readonly light = new PointLight('#ff9a4d', 0, 16, 1.7);
   private readonly smoke: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
+  private readonly meat = new HangingMeat(barHeight);
   private readonly at = new Object3D();
   private time = 0;
 
@@ -101,15 +111,17 @@ export class Camp {
       ring.add(flame);
       this.flames.push(flame);
     }
+    ring.add(this.meat.group);
     this.light.position.set(fire.x, ring.position.y + 0.9, fire.z);
     this.smoke = new InstancedMesh(new IcosahedronGeometry(0.2, 1), new MeshBasicMaterial({ transparent: true, opacity: 0.045, depthWrite: false }), puffs);
     this.smoke.frustumCulled = false;
     this.group.add(roof, ring, this.light, this.smoke);
   }
 
-  update(seconds: number, wind: Wind, sky: Color, night: number, rain: number): void {
+  update(seconds: number, wind: Wind, sky: Color, night: number, rain: number, food: Food, now: number): void {
     this.time += seconds * (this.calm ? 0.25 : 1);
     const t = this.time;
+    this.meat.update(food, now, t, wind.speed);
     this.flames.forEach((flame, i) => {
       flame.scale.set(1 + Math.sin(t * 7 + i * 2) * 0.12, (1 - rain * 0.35) * 0.85 + Math.sin(t * 9.3 + i * 1.7) * 0.16 + Math.sin(t * 14 + i) * 0.08, 1);
       flame.rotation.y = t * 0.6 + i;

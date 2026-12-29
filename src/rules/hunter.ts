@@ -1,4 +1,5 @@
 import { tuning } from '../settings/tuning';
+import { Breath } from './breath';
 import { Health } from './health';
 import { brushAt, isTallGrass, keepClear } from './meadow';
 import type { Presence } from './senses';
@@ -28,6 +29,7 @@ export class Hunter implements Presence {
   noise: number = noise.still;
   speed = 0;
   readonly health = new Health();
+  readonly breath = new Breath();
   /** Seconds until the skunk spray has worn off. */
   sprayed = 0;
   private brushed = 0;
@@ -39,8 +41,8 @@ export class Hunter implements Presence {
 
   constructor(public x: number, public z: number) {}
 
-  /** Rain, from 0 to 1, drowns out part of every sound you make. */
-  tick(seconds: number, steps: Steps, rain = 0): void {
+  /** Rain, from 0 to 1, drowns out part of every sound you make. Weak legs make every step this much louder. */
+  tick(seconds: number, steps: Steps, rain = 0, stumble = 1): void {
     this.crouched = steps.crouch;
     this.sprayed = Math.max(0, this.sprayed - seconds);
     const push = Math.hypot(steps.x, steps.z);
@@ -59,7 +61,7 @@ export class Hunter implements Presence {
     this.inTallGrass = isTallGrass(this.x, this.z);
     this.onBrush = brushAt(this.x, this.z) > 0.5;
     const footsteps = this.crouched ? noise.crouch : this.running ? noise.run : noise.walk;
-    this.noise = !this.moving ? noise.still : footsteps * (this.onBrush ? forest.brushNoise : 1);
+    this.noise = !this.moving ? noise.still : footsteps * stumble * (this.onBrush ? forest.brushNoise : 1);
 
     // Crouched, you feel for each branch before you put your weight on it.
     this.cracking = Math.max(0, this.cracking - seconds);

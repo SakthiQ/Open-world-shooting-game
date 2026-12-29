@@ -102,6 +102,39 @@ export const tuning = {
     bandageSeconds: 3,
   },
 
+  /** Hunger makes hunting harder. It never kills you. */
+  food: {
+    full: 100,
+    /** How full you are on the first morning, and at least how full you wake after being beaten. */
+    start: 80,
+    wakeWith: 40,
+    /** What you use in one game hour, awake and asleep. */
+    awakePerHour: 4,
+    asleepPerHour: 2,
+    /** What one cooked meal gives back, how long you stand still to eat it, and how much room for it you need. */
+    meal: 25,
+    eatSeconds: 2.5,
+    leastAppetite: 10,
+    /** Below this you are hungry. By the time you are empty, the aim wanders and steps are heard this much more. */
+    hungryBelow: 40,
+    shake: 2.2,
+    stumble: 1.5,
+    /** With nothing left, health lost in one game hour, and the point where that stops. */
+    weakens: 10,
+    neverBelow: 40,
+    /** The share of the meat that is still good after a pelt of one, two or three stars. */
+    quality: [0, 0.5, 0.75, 1],
+    /** How many meals you can carry, and how many fit over the fire. */
+    carries: 12,
+    fireHolds: 4,
+    cookWithin: 2.6,
+    /** Game hours: until meat is cooked, until it burns, and how long raw and cooked meat keep. */
+    cookHours: 0.3,
+    burnHours: 2,
+    rawHours: 24,
+    cookedHours: 72,
+  },
+
   senses: {
     fadePerSecond: 2,
     sight: {
@@ -144,6 +177,8 @@ export const tuning = {
     middle: 1,
     top: 1.2,
     peltBase: 5,
+    /** Meals on one of the usual size. */
+    meals: 9,
     /** How much bigger or smaller than usual one can be in a full hunt. */
     sizes: [0.88, 1.24],
     tracks: {
@@ -182,6 +217,7 @@ export const tuning = {
     middle: 0.17,
     top: 0.32,
     peltBase: 0.5,
+    meals: 2,
     sizes: [0.88, 1.16],
     tracks: {
       /** One mark is a whole hop: two long back feet ahead of two small front feet. */
@@ -222,6 +258,7 @@ export const tuning = {
     middle: 0.1,
     top: 0.2,
     peltBase: 0.3,
+    meals: 1,
     sizes: [0.9, 1.14],
     tracks: {
       /** One mark is a whole bound: two big back feet ahead of two small front feet, side by side. */
@@ -269,6 +306,7 @@ export const tuning = {
     middle: 0.2,
     top: 0.32,
     peltBase: 0.6,
+    meals: 1,
     sizes: [0.88, 1.18],
     tracks: {
       stride: 0.3,
@@ -323,6 +361,7 @@ export const tuning = {
     middle: 0.65,
     top: 0.95,
     peltBase: 10,
+    meals: 14,
     sizes: [1, 1.3],
     motherSizes: [0.86, 0.98],
     cubSize: 0.42,
@@ -455,6 +494,18 @@ export const tuning = {
     heard: [[300, 90], [600, 40]],
     /** The kick, in radians. */
     kick: 0.035,
+  },
+
+  /** Holding your breath while aiming. */
+  breath: {
+    /** The share of the usual wander that is left, and how long it takes to settle. */
+    steadies: 0.2,
+    settleSeconds: 0.35,
+    holdSeconds: 5,
+    refillSeconds: 7,
+    /** Hold it to the very end and the aim wanders this much more, for this long. */
+    gasp: 1.8,
+    gaspSeconds: 2.5,
   },
 
   /** What the trader at camp charges, until there is a trading post. */

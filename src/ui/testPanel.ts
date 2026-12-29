@@ -53,6 +53,8 @@ export class TestPanel {
         <button type="button" data-do="forest">Go to the forest</button>
         <button type="button" data-do="rifle">Give me the rifle</button>
         <button type="button" data-do="rain">Make it rain</button>
+        <button type="button" data-do="hungry">Make me hungry</button>
+        <button type="button" data-do="meat">Give me meat</button>
       </div>`;
     for (const el of this.root.querySelectorAll<HTMLElement>('[data-id]')) this.parts[el.dataset.id!] = el;
     this.fill = this.root.querySelector<HTMLElement>('.meter i')!;
@@ -100,6 +102,8 @@ export class TestPanel {
     if (action === 'forest') Object.assign(world.hunter, { x: -8, z: 200 });
     if (action === 'camp') Object.assign(world.hunter, camp.start);
     if (action === 'rain') world.weather.held = world.weather.rain > 0.3 ? 0 : 1;
+    if (action === 'hungry') world.food.fed = world.food.fed > 15 ? 15 : 0;
+    if (action === 'meat') world.food.add(4, 1, 3, world.clock.total, world.clock.total);
     if (action === 'rifle') { if (!world.rifle.owned) world.rifle.buy(); world.rifle.spare += 20; world.weapon = 'rifle'; }
     if (action === 'near') {
       const side = animal.heading + Math.PI / 2;
